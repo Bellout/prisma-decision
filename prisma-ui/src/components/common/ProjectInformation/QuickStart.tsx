@@ -4,6 +4,10 @@ import { close, send } from '@equinor/eds-icons';
 import { format, parseISO } from 'date-fns';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useCreateQuickStartProject } from '../../../hooks/api/useCreateQuickStartProject';
+import {
+	getConversationId,
+	useEndConversationOnLeave,
+} from '../../../hooks/api/useEndConversation';
 import { useGetOpeningQuestion } from '../../../hooks/api/useGetOpeningQuestion';
 import { useSendQuickStartMessage } from '../../../hooks/api/useQuickStart';
 import { getChatErrorMessage } from '../../../hooks/api/useSendChatMessage';
@@ -73,6 +77,8 @@ const QuickStartWindow = ({ onClose }: { onClose: () => void }) => {
 	const isBusy = isSending || isCreating;
 	const chatDisabled = isBusy || !openingQuestion;
 	const hasUnsentInput = !!input.trim();
+	const conversationId = getConversationId(response?.state);
+	useEndConversationOnLeave(conversationId);
 	const conversation: Message[] = openingQuestion
 		? [{ id: -1, role: 'assistant', text: openingQuestion }, ...messages]
 		: messages;
@@ -348,7 +354,9 @@ const QuickStartWindow = ({ onClose }: { onClose: () => void }) => {
 							canCreate={!!records}
 							isCreating={isCreating}
 							creationError={creationError}
-							onCreate={() => records && createProject(records)}
+							onCreate={() =>
+								records && createProject({ ...records, conversationId })
+							}
 						/>
 					</>
 				)}

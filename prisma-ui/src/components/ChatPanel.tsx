@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetOpeningQuestion } from '../hooks/api/useGetOpeningQuestion';
+import { getConversationId, useEndConversationOnLeave } from '../hooks/api/useEndConversation';
 import {
 	ChatIntakeResponse,
 	getChatErrorMessage,
@@ -152,6 +153,10 @@ export const ChatPanel = ({ open, onClose }: ChatPanelProps) => {
 		interview?.state.project_id.toLowerCase() === savedProject?.id.toLowerCase()
 			? interview
 			: null;
+	// The interview keeps the intake's ID, so this is one conversation from the first message.
+	useEndConversationOnLeave(
+		open ? (getConversationId(activeInterview?.state) ?? intake?.conversation_id) : undefined,
+	);
 	const chatDisabled =
 		isBusy ||
 		(!!activeInterview && itemSaved) ||
@@ -234,6 +239,7 @@ export const ChatPanel = ({ open, onClose }: ChatPanelProps) => {
 				saved_project: !!savedProject,
 				parked_notes: intake?.parked_notes,
 				conversation_log: intake?.conversation_log,
+				conversation_id: intake?.conversation_id,
 				project_id: savedProject?.id,
 				current_section: savedProject ? currentSection : undefined,
 				existing_objectives: {

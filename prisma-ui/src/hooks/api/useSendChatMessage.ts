@@ -37,6 +37,7 @@ const chatReplySchema = z.discriminatedUnion('status', [
 		project_information: projectInformationSchema,
 		parked_notes: parkedNotesSchema.default([]),
 		conversation_log: conversationLogSchema.default([]),
+		conversation_id: z.string().optional(),
 	}),
 	z.object({
 		reply: z.string().trim().min(1),
@@ -47,6 +48,7 @@ const chatReplySchema = z.discriminatedUnion('status', [
 		}),
 		parked_notes: parkedNotesSchema.default([]),
 		conversation_log: conversationLogSchema.default([]),
+		conversation_id: z.string().optional(),
 	}),
 	chatInterviewResponseSchema,
 	z.object({
@@ -66,6 +68,7 @@ type ChatIntakeRequest = {
 	project_id?: string;
 	parked_notes?: z.infer<typeof parkedNotesSchema>;
 	conversation_log?: z.infer<typeof conversationLogSchema>;
+	conversation_id?: string;
 	current_section?: ChatSection;
 	existing_objectives?: { objectives: Objective[] };
 	existing_issues?: { issues: Issue[] };

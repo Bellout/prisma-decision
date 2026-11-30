@@ -5,6 +5,7 @@ import { getChatStrategyPayload } from '../../utils/chatInterview';
 import type { QuickStartRecords } from '../../utils/quickStart';
 import type { Issue } from '../../validators';
 import { saveChatDiagram } from './useChatDiagram';
+import { endConversation } from './useEndConversation';
 
 // Each step only posts what is missing, so a failed creation can be retried safely.
 const createMissing = async (
@@ -22,12 +23,13 @@ export const useCreateQuickStartProject = () => {
 	const navigate = useNavigate();
 	return useMutation({
 		mutationFn: async ({
+			conversationId,
 			project,
 			objectives,
 			issues,
 			strategies,
 			diagram,
-		}: QuickStartRecords) => {
+		}: QuickStartRecords & { conversationId?: string }) => {
 			const list = async (url: string) => (await apiClient.get<{ id: string }[]>(url)).data;
 			// The API does not implement GET /projects/{id}/issues, so filter all issues instead.
 			const getSavedIssues = async () =>
@@ -56,6 +58,7 @@ export const useCreateQuickStartProject = () => {
 					item: diagram,
 					original: { edges: [], discrete_probabilities: [], discrete_utilities: [] },
 				});
+			if (conversationId) endConversation(conversationId, 'project_created');
 			return project;
 		},
 		onSuccess: async project => {
