@@ -107,7 +107,7 @@ public class GitHubApiService : IGitHubApiService
             body = duplicateIssueNumbers.Length > 0
                 ? $"Duplicate of {string.Join(", ", duplicateIssueNumbers.Select(issueNumber => $"#{issueNumber}"))}\n\n{dto.Feedback}"
                 : dto.Feedback,
-            label = duplicateIssueNumbers.Length > 0 ? "duplicate" : string.Empty,
+            labels = duplicateIssueNumbers.Length > 0 ? new[] { "duplicate" } : Array.Empty<string>(),
             type = dto.Type
         });
 

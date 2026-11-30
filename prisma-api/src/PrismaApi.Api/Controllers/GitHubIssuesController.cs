@@ -8,8 +8,6 @@ using System.Text.Json;
 namespace PrismaApi.Api.Controllers;
 
 [ApiController]
-[ApiExceptionFilter]
-[AllowAnonymous]
 [Route("github/feedback")]
 public class GitHubIssuesController : ControllerBase
 {
