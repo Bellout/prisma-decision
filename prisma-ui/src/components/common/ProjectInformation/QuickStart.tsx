@@ -1,5 +1,5 @@
 import { Button, CircularProgress, Dialog, Icon } from '@equinor/eds-core-react';
-import { Checkbox } from '@equinor/eds-core-react/next';
+import { Checkbox, Switch } from '@equinor/eds-core-react/next';
 import { close, send } from '@equinor/eds-icons';
 import { format, parseISO } from 'date-fns';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
@@ -68,6 +68,7 @@ const QuickStartWindow = ({ onClose }: { onClose: () => void }) => {
 	const [resultInvalid, setResultInvalid] = useState(false);
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [input, setInput] = useState('');
+	const [transcribe, setTranscribe] = useState(true);
 	const nextId = useRef(0);
 	const busyRef = useRef(false);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -118,7 +119,7 @@ const QuickStartWindow = ({ onClose }: { onClose: () => void }) => {
 		const id = addMessage('user', text);
 		setInput('');
 		submit(
-			{ state: response?.state ?? null, action: 'answer', message: text },
+			{ state: response?.state ?? null, action: 'answer', message: text, transcribe },
 			{
 				onSuccess: accept,
 				onError: () => {
@@ -136,7 +137,7 @@ const QuickStartWindow = ({ onClose }: { onClose: () => void }) => {
 		if (!response?.pending || busyRef.current || hasUnsentInput) return;
 		busyRef.current = true;
 		submit(
-			{ state: response.state, action: 'confirm', path: response.pending.path },
+			{ state: response.state, action: 'confirm', path: response.pending.path, transcribe },
 			{
 				onSuccess: next => {
 					addMessage('user', 'Looks right');
@@ -195,14 +196,23 @@ const QuickStartWindow = ({ onClose }: { onClose: () => void }) => {
 						</p>
 					</div>
 				</div>
-				<Button
-					variant='ghost_icon'
-					onClick={requestClose}
-					aria-label='Close Quick start'
-					disabled={isCreating}
-				>
-					<Icon data={close} />
-				</Button>
+				<div className='flex items-center gap-2'>
+					<Switch
+						label='Transcription'
+						className='w-max!'
+						checked={transcribe}
+						onChange={() => setTranscribe(on => !on)}
+						title='Record this chat so it can be reviewed later'
+					/>
+					<Button
+						variant='ghost_icon'
+						onClick={requestClose}
+						aria-label='Close Quick start'
+						disabled={isCreating}
+					>
+						<Icon data={close} />
+					</Button>
+				</div>
 			</header>
 
 			<div ref={layoutRef} className='flex min-h-0 flex-1'>

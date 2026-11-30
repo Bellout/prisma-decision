@@ -61,6 +61,7 @@ export type ChatIntakeResponse = z.infer<typeof chatReplySchema>;
 
 type ChatIntakeRequest = {
 	message: string;
+	transcribe: boolean;
 	project_information?: z.infer<typeof projectInformationSchema>;
 	question: string;
 	next_step?: boolean;
@@ -94,7 +95,7 @@ export const getChatErrorMessage = (error: Error | null) => {
 
 export const useSendChatMessage = () =>
 	useMutation({
-		mutationFn: async ({ next_step, interview, ...request }: ChatIntakeRequest) => {
+		mutationFn: async ({ next_step, interview, transcribe, ...request }: ChatIntakeRequest) => {
 			if ((interview?.current_section ?? request.current_section) === 'influence_diagram') {
 				const projectId = interview?.state.project_id ?? request.project_id;
 				if (!projectId) throw new Error('A saved project is required for diagram chat.');
@@ -144,6 +145,7 @@ export const useSendChatMessage = () =>
 					: { ...request, existing_strategies };
 			const response = await aiClient.post<unknown>(endpoint, payload, {
 				timeout: 120000,
+				headers: { 'X-Transcribe': String(transcribe) },
 			});
 			return chatReplySchema.parse(response.data);
 		},

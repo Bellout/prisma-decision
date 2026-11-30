@@ -1,4 +1,5 @@
 import { Button, Icon } from '@equinor/eds-core-react';
+import { Switch } from '@equinor/eds-core-react/next';
 import { close, send } from '@equinor/eds-icons';
 import { format } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
@@ -121,6 +122,7 @@ export const ChatPanel = ({ open, onClose }: ChatPanelProps) => {
 	const [createdProject, setCreatedProject] = useState<Project | null>(null);
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [input, setInput] = useState('');
+	const [transcribe, setTranscribe] = useState(true);
 	const nextId = useRef(0);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const bottomRef = useRef<HTMLDivElement>(null);
@@ -225,6 +227,7 @@ export const ChatPanel = ({ open, onClose }: ChatPanelProps) => {
 		submitMessage(
 			{
 				message: text,
+				transcribe,
 				project_information:
 					savedProject && (inNextStep || !!pageProjectId)
 						? {
@@ -301,6 +304,7 @@ export const ChatPanel = ({ open, onClose }: ChatPanelProps) => {
 			submitMessage(
 				{
 					message: 'Item saved',
+					transcribe,
 					question: messages.at(-1)?.text ?? '',
 					interview: {
 						state: activeInterview.state,
@@ -362,9 +366,18 @@ export const ChatPanel = ({ open, onClose }: ChatPanelProps) => {
 			<div className='flex h-full w-96 flex-col'>
 				<div className='border-background-medium flex items-center justify-between border-b px-4 py-2'>
 					<h2 className='text-base font-medium'>AI assistant</h2>
-					<Button variant='ghost_icon' onClick={onClose} aria-label='Close chat'>
-						<Icon data={close} />
-					</Button>
+					<div className='flex items-center gap-1'>
+						<Switch
+							label='Transcription'
+							className='w-max!'
+							checked={transcribe}
+							onChange={() => setTranscribe(on => !on)}
+							title='Record this chat so it can be reviewed later'
+						/>
+						<Button variant='ghost_icon' onClick={onClose} aria-label='Close chat'>
+							<Icon data={close} />
+						</Button>
+					</div>
 				</div>
 				<div className='flex flex-1 flex-col gap-3 overflow-y-auto p-4'>
 					{pageProjectId && (projectsLoading || !contextReady) && (
