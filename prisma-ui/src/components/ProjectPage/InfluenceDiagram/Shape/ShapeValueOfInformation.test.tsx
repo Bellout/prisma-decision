@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { AxiosError } from 'axios';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -117,6 +118,24 @@ test('a pinned EVPI chip also shows on the card view node', async () => {
 	});
 	await user.click(chip);
 	expect(await screen.findByRole('dialog', { name: 'Edit Issue' })).toBeInTheDocument();
+});
+
+test('a failed EVPI calculation is not shown as having no decision to inform', async () => {
+	const transport = diagramTransport(fixture);
+	apiClient.defaults.adapter = async config => {
+		if (config.url?.endsWith('/value_of_perfect_information'))
+			throw new AxiosError('Solver failed', '500', config);
+		return transport(config);
+	};
+	const user = userEvent.setup();
+	renderInfluenceDiagram(queryClient, fixture.project);
+
+	const sheet = await openEditSheet(user, fixture.issues[1].node.id);
+	const evpi = within(sheet).getByRole('region', {
+		name: 'Expected value of perfect information',
+	});
+	expect(await within(evpi).findByText('The calculation failed.')).toBeInTheDocument();
+	expect(within(evpi).queryByText(/No decision can be made/)).toBeNull();
 });
 
 test('a Decision has no EVPI', async () => {
