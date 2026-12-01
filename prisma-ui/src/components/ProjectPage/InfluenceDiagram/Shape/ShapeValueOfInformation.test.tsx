@@ -102,6 +102,23 @@ test('an Uncertainty shows its EVPI and pinning it adds a chip that reopens the 
 	expect(await screen.findByRole('dialog', { name: 'Edit Issue' })).toBeInTheDocument();
 });
 
+test('a pinned EVPI chip also shows on the card view node', async () => {
+	localStorage.setItem('influenceDiagramView', JSON.stringify('card'));
+	const user = userEvent.setup();
+	renderInfluenceDiagram(queryClient, fixture.project);
+	const uncertaintyNodeId = fixture.issues[1].node.id;
+
+	const sheet = await openEditSheet(user, uncertaintyNodeId);
+	await user.click(await within(sheet).findByRole('button', { name: 'Pin to node' }));
+	await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+
+	const chip = within(screen.getByTestId(`rf__node-${uncertaintyNodeId}`)).getByRole('button', {
+		name: 'Expected value of perfect information for Oil price: 2,000',
+	});
+	await user.click(chip);
+	expect(await screen.findByRole('dialog', { name: 'Edit Issue' })).toBeInTheDocument();
+});
+
 test('a Decision has no EVPI', async () => {
 	const user = userEvent.setup();
 	renderInfluenceDiagram(queryClient, fixture.project);
