@@ -1,6 +1,8 @@
 import { Background, ConnectionMode, ReactFlow, SelectionMode } from '@xyflow/react';
 import { useState } from 'react';
 
+import { useSelectedProjectIssues } from '../../../hooks/useSelectedProjectIssues';
+import { EditIssueSheet } from '../../common/EditIssueSheet/EditIssueSheet';
 import { ConnectionLine } from './ConnectingLine';
 import { DecisionNode } from './DecisionNode';
 import { InfluenceEdge } from './InfluenceEdge';
@@ -11,6 +13,7 @@ import { InfluenceDiagramTool, InfluenceDiagramToolbar } from './InfluenceDiagra
 import { useInfluenceDiagramView } from './useInfluenceDiagramView';
 import { ShapeEdge } from './Shape/ShapeEdge';
 import { ShapeNode } from './Shape/ShapeNode';
+import { ShapeSheetContext } from './Shape/ShapeSheetContext';
 
 const nodeTypes = {
 	decision: DecisionNode,
@@ -43,51 +46,79 @@ export const InfluenceDiagram = () => {
 		onEdgeMouseEnter,
 		onEdgeMouseLeave,
 	} = useInfluenceDiagram();
+	const issues = useSelectedProjectIssues();
+	const [sheetIssueId, setSheetIssueId] = useState<string | null>(null);
+	// The sheet closes when its Issue leaves the diagram (deleted, or moved out of the boundary)
+	const sheetIssue =
+		view === 'shape' && nodes.some(node => node.data.issue_id === sheetIssueId)
+			? issues.find(issue => issue.id === sheetIssueId)
+			: undefined;
 
 	return (
-		<div
-			className='influence-diagram bg-background-light absolute
+		<ShapeSheetContext value={view === 'shape' ? setSheetIssueId : null}>
+			<div
+				className='influence-diagram bg-background-light absolute
 			inset-0 rounded-sm'
-		>
-			<ReactFlow
-				minZoom={0.1}
-				nodes={nodes}
-				edges={edges}
-				defaultEdgeOptions={{
-					type: 'issue-edge',
-				}}
-				selectionMode={SelectionMode.Partial}
-				connectionMode={ConnectionMode.Strict}
-				onEdgesChange={onEdgesChange}
-				onEdgesDelete={onEdgesDelete}
-				zoomOnDoubleClick={false}
-				connectOnClick={false}
-				nodesDraggable={false}
-				selectionKeyCode={['Control']}
-				onReconnect={onReconnect}
-				panOnDrag={tool === 'pan'}
-				selectionOnDrag={tool === 'selection'}
-				onNodesChange={onNodesChange}
-				onReconnectStart={onReconnectStart}
-				onReconnectEnd={onReconnectEnd}
-				onEdgeMouseEnter={onEdgeMouseEnter}
-				onEdgeMouseLeave={onEdgeMouseLeave}
-				nodeTypes={view === 'shape' ? shapeNodeTypes : nodeTypes}
-				edgeTypes={view === 'shape' ? shapeEdgeTypes : edgeTypes}
-				connectionLineComponent={ConnectionLine}
-				onConnect={onConnect}
-				isValidConnection={isValidConnection}
-				proOptions={{ hideAttribution: true }}
-				fitView
 			>
-				<Background />
-				<InfluenceDiagramToolbar
-					view={view}
-					onViewChange={setView}
-					tool={tool}
-					onToolChange={setTool}
-				/>
-			</ReactFlow>
-		</div>
+				<ReactFlow
+					minZoom={0.1}
+					nodes={nodes}
+					edges={edges}
+					defaultEdgeOptions={{
+						type: 'issue-edge',
+					}}
+					selectionMode={SelectionMode.Partial}
+					connectionMode={ConnectionMode.Strict}
+					onEdgesChange={onEdgesChange}
+					onEdgesDelete={onEdgesDelete}
+					zoomOnDoubleClick={false}
+					connectOnClick={false}
+					nodesDraggable={false}
+					selectionKeyCode={['Control']}
+					onReconnect={onReconnect}
+					panOnDrag={tool === 'pan'}
+					selectionOnDrag={tool === 'selection'}
+					onNodesChange={onNodesChange}
+					onReconnectStart={onReconnectStart}
+					onReconnectEnd={onReconnectEnd}
+					onEdgeMouseEnter={onEdgeMouseEnter}
+					onEdgeMouseLeave={onEdgeMouseLeave}
+					onNodeClick={(event, node) => {
+						// Only the shape itself opens the sheet, not its controls or inline tables
+						if (view !== 'shape') return;
+						if (!(event.target as Element).closest('.influence-shape-body')) return;
+						if (sheetIssueId === node.data.issue_id) {
+							onNodesChange([{ id: node.id, type: 'select', selected: false }]);
+							setSheetIssueId(null);
+						} else {
+							setSheetIssueId(node.data.issue_id);
+						}
+					}}
+					nodeTypes={view === 'shape' ? shapeNodeTypes : nodeTypes}
+					edgeTypes={view === 'shape' ? shapeEdgeTypes : edgeTypes}
+					connectionLineComponent={ConnectionLine}
+					onConnect={onConnect}
+					isValidConnection={isValidConnection}
+					proOptions={{ hideAttribution: true }}
+					fitView
+				>
+					<Background />
+					<InfluenceDiagramToolbar
+						view={view}
+						onViewChange={setView}
+						tool={tool}
+						onToolChange={setTool}
+					/>
+				</ReactFlow>
+				{sheetIssue && (
+					<EditIssueSheet
+						issue={sheetIssue}
+						open
+						dialog={false}
+						onClose={() => setSheetIssueId(null)}
+					/>
+				)}
+			</div>
+		</ShapeSheetContext>
 	);
 };

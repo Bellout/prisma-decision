@@ -36,6 +36,7 @@ export const SideBar = () => {
 	if (!project) return <div />;
 	return (
 		<EdsSideBar
+			data-side-nav
 			className='h-[calc(100vh-64px)] overflow-x-hidden! border-r-0!'
 			open={isOpen}
 			onToggle={() => setIsOpen(prev => !prev)}

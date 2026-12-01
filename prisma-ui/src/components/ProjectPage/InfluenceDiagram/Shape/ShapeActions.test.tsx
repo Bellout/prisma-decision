@@ -93,7 +93,7 @@ test('Shape menus support keyboard activation, replace each other, dismiss, and 
 	await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 });
 
-test('Shape inspection includes non-empty descriptions and preserves body selection without opening an editor', async () => {
+test('Shape inspection includes non-empty descriptions and clicking the shape opens and closes its Issue sheet', async () => {
 	fixture.issues[0].description = 'Assess whether to drill this well before committing capital.';
 	fixture.issues[1].description = '   ';
 	fixture.issues[2].description = '';
@@ -106,9 +106,19 @@ test('Shape inspection includes non-empty descriptions and preserves body select
 	).toBeVisible();
 	expect(screen.getAllByRole('note')).toHaveLength(1);
 	await user.click(within(decision).getByText('Drill well'));
+	const sheet = await screen.findByRole('dialog', { name: 'Edit Issue' });
+	expect(within(sheet).getByRole('textbox', { name: 'Issue name' })).toHaveValue('Drill well');
+	const uncertainty = screen.getByTestId(`rf__node-${fixture.issues[1].node.id}`);
+	await user.click(within(uncertainty).getByText('Oil price'));
+	await waitFor(() =>
+		expect(
+			within(screen.getByRole('dialog', { name: 'Edit Issue' })).getByRole('textbox', {
+				name: 'Issue name',
+			}),
+		).toHaveValue('Oil price'),
+	);
+	await user.click(within(uncertainty).getByText('Oil price'));
 	expect(screen.queryByRole('dialog')).toBeNull();
-	await user.click(screen.getByRole('button', { name: 'Delete' }));
-	expect(await screen.findByRole('menuitem', { name: 'Delete selected issues' })).toBeEnabled();
 });
 
 test('Edit opens the Issue sheet, discarding preserves the Issue, and saving stays open while updating both views', async () => {

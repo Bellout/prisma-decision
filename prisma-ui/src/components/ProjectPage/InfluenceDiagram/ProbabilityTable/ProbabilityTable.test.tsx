@@ -1,10 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { existingIssue, project } from '../../../../test/issueFixtures';
 import { Issue } from '../../../../validators';
 import { ProjectContext } from '../../ProjectContext';
-import { ProbabilityConditionalTable } from './ProbabilityTable';
+import { ProbabilityTable } from './ProbabilityTable';
+
+vi.stubGlobal(
+	'ResizeObserver',
+	class {
+		observe() {}
+		unobserve() {}
+		disconnect() {}
+	},
+);
 
 test('disables restricted probabilities and accepts a fully restricted row without a sum of 1', () => {
 	const issue: Issue = { ...existingIssue(), type: 'Uncertainty' };
@@ -75,16 +84,13 @@ test('disables restricted probabilities and accepts a fully restricted row witho
 	render(
 		<QueryClientProvider client={client}>
 			<ProjectContext value={project}>
-				<ProbabilityConditionalTable issue={issue} />
+				<ProbabilityTable issue={issue} selected={false} onClose={() => {}} embedded />
 			</ProjectContext>
 		</QueryClientProvider>,
 	);
 
-	const [allowed, restricted] = screen.getAllByRole('spinbutton');
+	const [allowed, restricted] = screen.getAllByRole('textbox');
 	expect(allowed).toBeEnabled();
 	expect(restricted).toBeDisabled();
-	expect(screen.getAllByRole('cell', { name: /∑/ }).map(cell => cell.textContent)).toEqual([
-		'∑≠1',
-		'∑=1',
-	]);
+	expect(screen.getAllByText(/^∑/).map(sum => sum.textContent)).toEqual(['∑=0.4', '∑=1']);
 });

@@ -4,11 +4,14 @@ import { useId, useState } from 'react';
 import { FormProvider, useWatch } from 'react-hook-form';
 import { useInfluenceDiagramEvidence } from '../../../hooks/useInfluenceDiagramEvidence';
 import { useIssueForm } from '../../../hooks/useIssueForm';
+import { cn } from '../../../utils/cn';
 import { Issue } from '../../../validators';
 import { DeleteIssueDialog } from '../DeleteIssueDialog';
 import { DecisionForm } from './DecisionForm';
 import { FactForm } from './FactForm';
 import { IssueSheetHeader } from './IssueSheetHeader';
+import { IssueSheetTable, SheetViewToggle } from './IssueSheetTables';
+import { SheetView, useIssueTableState, useSideNavEdge } from './useIssueSheetTable';
 import { UnassignedForm } from './UnassignedForm';
 import { UncertaintyForm } from './UncertaintyForm';
 import { UtilityForm } from './UtilityForm';
@@ -42,6 +45,11 @@ const IssueSheet = ({
 }) => {
 	const formId = useId();
 	const [deleteOpen, setDeleteOpen] = useState(false);
+	const [view, setView] = useState<SheetView>('details');
+	const [animateViewSwitch, setAnimateViewSwitch] = useState(false);
+	const [tableWidth, setTableWidth] = useState(0);
+	const sideNavEdge = useSideNavEdge();
+	const { disabled: tableDisabled } = useIssueTableState(issue);
 	const { evidence, clearEvidence } = useInfluenceDiagramEvidence();
 	const form = useIssueForm({
 		issue,
@@ -60,6 +68,20 @@ const IssueSheet = ({
 	const type = useWatch({ control, name: 'type' });
 	const typeLabel = type.toLowerCase();
 	const TypeForm = issueForms[type];
+	const showTable = view === 'table' && !tableDisabled;
+	const switchView = (nextView: SheetView) => {
+		if (nextView === view) return;
+		setView(nextView);
+		setTableWidth(0);
+		setAnimateViewSwitch(true);
+	};
+	const viewSwitchClass = animateViewSwitch && 'motion-safe:animate-sheet-view-switch';
+	// Explicit lengths (not `auto`) so the width change can transition; 32px = p-4 on both sides.
+	// A wide table grows the sheet up to the side navigation.
+	const detailsWidth = 'min(500px, 100vw)';
+	const width = showTable
+		? `min(max(${tableWidth + 32}px, ${detailsWidth}), calc(100vw - ${sideNavEdge}px))`
+		: detailsWidth;
 
 	const clearRemovedEvidence = (updated: Issue) => {
 		const states =
@@ -91,13 +113,21 @@ const IssueSheet = ({
 			hideOnEscape={!deleteOpen}
 			aria-label='Edit Issue'
 			data-no-dnd
-			className='nodrag nopan nowheel bg-background-default text-text-default pointer-events-auto fixed inset-y-0 right-0 z-50 flex h-dvh w-125 max-w-full flex-col shadow-xl outline-none'
+			style={{ width }}
+			className='nodrag nopan nowheel bg-background-default text-text-default pointer-events-auto fixed inset-y-0 right-0 z-50 flex h-dvh max-w-full flex-col shadow-xl outline-none motion-safe:[transition:width_500ms_cubic-bezier(0.16,1,0.3,1)]!'
 		>
 			<FormProvider {...form}>
 				<div className='flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4'>
 					<IssueSheetHeader issue={issue} disabled={isPending} />
+					<SheetViewToggle
+						issue={issue}
+						view={showTable ? 'table' : 'details'}
+						onChange={switchView}
+					/>
+					{/* Kept mounted while viewing tables to preserve unsaved edits */}
 					<form
 						id={formId}
+						className={cn(viewSwitchClass, { hidden: showTable })}
 						onSubmit={event => {
 							if (!isDirty || isPending) {
 								event.preventDefault();
@@ -110,6 +140,14 @@ const IssueSheet = ({
 							<TypeForm issue={issue} />
 						</fieldset>
 					</form>
+					{showTable && (
+						<IssueSheetTable
+							issue={issue}
+							onClose={() => switchView('details')}
+							onWidthChange={setTableWidth}
+							className={cn(viewSwitchClass)}
+						/>
+					)}
 				</div>
 				<footer className='border-background-medium flex min-h-17.25 shrink-0 flex-wrap items-center justify-end gap-2 border-t p-4'>
 					<Button

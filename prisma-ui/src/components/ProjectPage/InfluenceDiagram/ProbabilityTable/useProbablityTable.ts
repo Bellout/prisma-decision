@@ -26,6 +26,7 @@ export const useProbablityTable = (issue: Issue) => {
 
 	return {
 		childOutcomes,
+		restrictedEntries,
 		restrictedCells: getRestrictedProbabilityIds(discreteProbabilities, restrictedEntries),
 		...getDiscreteValueRows(discreteProbabilities, issues),
 	};

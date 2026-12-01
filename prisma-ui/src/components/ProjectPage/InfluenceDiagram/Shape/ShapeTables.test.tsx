@@ -88,8 +88,8 @@ test('Probability tables retain blur saving, row validation, and the same saved 
 	const uncertainty = await screen.findByTestId(`rf__node-${fixture.issues[1].node.id}`);
 	await user.click(within(uncertainty).getByRole('button', { name: 'Probability table' }));
 	const table = uncertainty;
-	const value = await within(table).findByRole('spinbutton');
-	expect(value).toHaveValue(1);
+	const value = await within(table).findByRole('textbox');
+	expect(value).toHaveValue('1.00');
 	expect(within(table).getByRole('columnheader', { name: /Existing outcome/ })).toBeVisible();
 	await user.clear(value);
 	await user.type(value, '0.6');
@@ -101,14 +101,14 @@ test('Probability tables retain blur saving, row validation, and the same saved 
 			data: [savedProbability],
 		}),
 	);
-	expect(await within(table).findByRole('cell', { name: '∑≠1' })).toBeVisible();
+	expect(await within(table).findByRole('button', { name: '∑=0.6' })).toBeVisible();
 	await user.keyboard('{Escape}');
 	await user.click(screen.getByRole('radio', { name: 'Card view' }));
 	const card = await screen.findByTestId(`rf__node-${fixture.issues[1].node.id}`);
 	within(card).getByRole('button', { name: 'Issue actions' }).focus();
 	await user.keyboard('{Enter}');
 	await user.click(await screen.findByRole('menuitem', { name: 'Probabilities' }));
-	expect(await within(card).findByRole('spinbutton')).toHaveValue(0.6);
+	expect(await within(card).findByRole('textbox')).toHaveValue('0.60');
 });
 
 test('Escape does not close an inline Probability table; its close button preserves the saved edit', async () => {
@@ -118,19 +118,19 @@ test('Escape does not close an inline Probability table; its close button preser
 	const trigger = within(uncertainty).getByRole('button', { name: 'Probability table' });
 	await user.click(trigger);
 	const table = uncertainty;
-	const value = await within(table).findByRole('spinbutton');
+	const value = await within(table).findByRole('textbox');
 	await user.clear(value);
 	await user.type(value, '0.6');
 	await user.click(within(table).getByRole('heading', { name: 'Oil price Probability Table' }));
-	expect(await within(table).findByRole('cell', { name: '∑≠1' })).toBeVisible();
-	const savedInput = within(table).getByRole('spinbutton');
+	expect(await within(table).findByRole('button', { name: '∑=0.6' })).toBeVisible();
+	const savedInput = within(table).getByRole('textbox');
 	await user.click(savedInput);
 	expect(savedInput).toHaveFocus();
 	await user.keyboard('{Escape}');
-	expect(within(table).getByRole('spinbutton')).toBeVisible();
+	expect(within(table).getByRole('textbox')).toBeVisible();
 	expect(trigger).toHaveAttribute('aria-expanded', 'true');
-	await user.click(within(table).getByRole('button', { name: '' }));
-	expect(within(table).queryByRole('spinbutton')).toBeNull();
+	await user.click(within(table).getByRole('button', { name: 'Close probability table' }));
+	expect(within(table).queryByRole('textbox')).toBeNull();
 	expect(trigger).toHaveAttribute('aria-expanded', 'false');
 	await waitFor(() =>
 		expect(fixture.requests).toContainEqual({
@@ -140,8 +140,8 @@ test('Escape does not close an inline Probability table; its close button preser
 		}),
 	);
 	await user.click(trigger);
-	expect(await within(table).findByRole('spinbutton')).toHaveValue(0.6);
-	expect(within(table).getByRole('cell', { name: '∑≠1' })).toBeVisible();
+	expect(await within(table).findByRole('textbox')).toHaveValue('0.60');
+	expect(within(table).getByRole('button', { name: '∑=0.6' })).toBeVisible();
 });
 
 afterEach(() => {
@@ -232,7 +232,8 @@ test('Probability Reset all keeps the existing bulk-saving behavior', async () =
 	const uncertainty = await screen.findByTestId(`rf__node-${fixture.issues[1].node.id}`);
 	await user.click(within(uncertainty).getByRole('button', { name: 'Probability table' }));
 	const table = uncertainty;
-	await user.click(within(table).getByRole('button', { name: 'Reset all' }));
+	await user.click(within(table).getByRole('button', { name: 'Set all rows to' }));
+	await user.click(await screen.findByRole('menuitem', { name: 'Reset all' }));
 	await waitFor(() =>
 		expect(fixture.requests).toContainEqual({
 			method: 'put',
@@ -240,16 +241,22 @@ test('Probability Reset all keeps the existing bulk-saving behavior', async () =
 			data: [expect.objectContaining({ id: fixture.probabilities[0].id, probability: 0 })],
 		}),
 	);
-	await waitFor(() => expect(within(table).getByRole('spinbutton')).toHaveValue(0));
-	expect(within(table).getByRole('button', { name: 'Reset all' })).toBeDisabled();
+	await waitFor(() => expect(within(table).getByRole('textbox')).toHaveValue('0.00'));
 });
 
 test.each([
-	['Uncertainty: Oil price', 'Probability table', '/discrete_probabilities', 'probabilities', 1],
-	['Utility: NPV', 'Utility table', '/discrete_utilities', 'utilities', 85],
+	[
+		'Uncertainty: Oil price',
+		'Probability table',
+		'/discrete_probabilities',
+		'probabilities',
+		'textbox',
+		'1.00',
+	],
+	['Utility: NPV', 'Utility table', '/discrete_utilities', 'utilities', 'spinbutton', 85],
 ] as const)(
 	'a failed %s table save reports the existing error and does not persist the edited value',
-	async (nodeName, triggerName, endpoint, errorName, originalValue) => {
+	async (nodeName, triggerName, endpoint, errorName, cellRole, originalValue) => {
 		apiClient.defaults.adapter = async config => {
 			if (config.method === 'put' && config.url === endpoint) {
 				fixture.requests.push({
@@ -269,18 +276,18 @@ test.each([
 		const trigger = within(node).getByRole('button', { name: triggerName });
 		await user.click(trigger);
 		const table = node;
-		const value = await within(table).findByRole('spinbutton');
+		const value = await within(table).findByRole(cellRole);
 		await user.clear(value);
 		await user.type(value, '0.7');
-		await user.click(within(table).getByRole('heading'));
+		await user.click(within(table).getAllByRole('heading')[0]);
 		expect(await screen.findByText(`Failed to update ${errorName}`)).toBeVisible();
 		expect(fixture.requests).toContainEqual(
 			expect.objectContaining({ method: 'put', url: endpoint }),
 		);
 		await user.click(trigger);
-		expect(within(table).queryByRole('spinbutton')).toBeNull();
+		expect(within(table).queryByRole(cellRole)).toBeNull();
 		await user.click(trigger);
-		expect(await screen.findByRole('spinbutton')).toHaveValue(originalValue);
+		expect(await screen.findByRole(cellRole)).toHaveValue(originalValue);
 	},
 );
 
