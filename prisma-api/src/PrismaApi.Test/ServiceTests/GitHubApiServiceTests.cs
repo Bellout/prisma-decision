@@ -57,8 +57,9 @@ public class GitHubApiServiceTests
         Assert.Equal("Feedback: Keep unsaved changes.", payload.RootElement.GetProperty("title").GetString());
         Assert.Equal(duplicate ? "Duplicate of #42\n\n" + dto.Feedback : dto.Feedback,
             payload.RootElement.GetProperty("body").GetString());
-        Assert.Equal(duplicate ? new[] { "Bug", "duplicate" } : new[] { "Bug" },
+        Assert.Equal(duplicate ? new[] { "duplicate" } : Array.Empty<string>(),
             payload.RootElement.GetProperty("labels").EnumerateArray().Select(label => label.GetString()));
+        Assert.Equal("Bug", payload.RootElement.GetProperty("type").GetString());
         Assert.Equal(new[] { HttpMethod.Get, HttpMethod.Post }, handler.Methods);
     }
 
