@@ -11,9 +11,7 @@ const helpText =
 	'How much the expected utility could increase if this uncertainty were known before any decision in the model.';
 
 export const ValueOfInformationDetails = ({ issue }: { issue: Issue }) => {
-	const { data, isLoading, isFetching, unavailable, failed } = useGetValueOfPerfectInformation(
-		issue.id,
-	);
+	const { data, isLoading, isFetching, unavailable } = useGetValueOfPerfectInformation(issue.id);
 	const { isPinned, togglePinned } = usePinnedValueOfInformation(issue.id);
 
 	let value = '–';
@@ -23,9 +21,6 @@ export const ValueOfInformationDetails = ({ issue }: { issue: Issue }) => {
 		note = 'Fix the errors in the influence diagram to calculate it.';
 	} else if (isLoading) {
 		value = '…';
-	} else if (failed) {
-		value = 'Unavailable';
-		note = 'The calculation failed.';
 	} else if (data) {
 		value = formatValueOfInformation(data.value_of_information);
 	} else if (!isFetching) {
@@ -62,7 +57,7 @@ export const ValueOfInformationDetails = ({ issue }: { issue: Issue }) => {
 				>
 					{value}
 				</p>
-				{(isPinned || (!unavailable && data)) && (
+				{!unavailable && data && (
 					<Button
 						variant='ghost'
 						aria-pressed={isPinned}

@@ -23,12 +23,10 @@ export const ValueOfInformationChip = ({
 
 const PinnedChip = ({ issue, className }: { issue: Issue; className?: string }) => {
 	const { setEditOpen } = useIssueCardContext();
-	const { data, isLoading, isFetching, unavailable, failed } = useGetValueOfPerfectInformation(
-		issue.id,
-	);
+	const { data, isLoading, isFetching, unavailable } = useGetValueOfPerfectInformation(issue.id);
 
 	let value = '–';
-	if (unavailable || failed) value = 'Unavailable';
+	if (unavailable) value = 'Unavailable';
 	else if (isLoading) value = '…';
 	else if (data) value = formatValueOfInformation(data.value_of_information);
 

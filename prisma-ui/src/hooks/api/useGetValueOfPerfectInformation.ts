@@ -25,14 +25,9 @@ export const useGetValueOfPerfectInformation = (uncertaintyIssueId: string) => {
 			errorMessage: 'Failed to calculate expected value of perfect information',
 		},
 	});
-	const failed = query.isError;
 	return {
 		...query,
-		// A failed refetch keeps the previous data; don't show it as current.
-		data: failed
-			? undefined
-			: query.data?.find(item => item.uncertainty_issue_id === uncertaintyIssueId),
+		data: query.data?.find(item => item.uncertainty_issue_id === uncertaintyIssueId),
 		unavailable: hasError,
-		failed,
 	};
 };
