@@ -122,11 +122,10 @@ export const ShapeNode = ({ id, data, selected, type }: NodeProps<ReactFlowInflu
 						<ShapeNodeStatus nodeId={id} issue={issue} />
 						<ValueOfInformationChip
 							issue={issue}
+							// Sits above the table trigger (h-7 + pb-2) so they never overlap.
 							className={cn(
-								'absolute bottom-full left-1/2 mb-2 -translate-x-1/2 transition-opacity',
-								// Step aside for the table trigger, which shares this spot.
-								String.raw`group-has-[.influence-shape-body:hover,.influence-shape-control:hover,[aria-haspopup=menu][aria-expanded=true]]/shape:pointer-events-none group-has-[.influence-shape-body:hover,.influence-shape-control:hover,[aria-haspopup=menu][aria-expanded=true]]/shape:opacity-0 in-[.react-flow\_\_node:focus-visible]:pointer-events-none in-[.react-flow\_\_node:focus-visible]:opacity-0`,
-								tableOpen && 'pointer-events-none opacity-0',
+								'absolute bottom-full left-1/2 mb-11 -translate-x-1/2',
+								tableOpen && 'hidden',
 							)}
 						/>
 						<ShapeNodeTable
