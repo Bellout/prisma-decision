@@ -9,7 +9,7 @@ namespace PrismaApi.Api.Controllers;
 
 [ApiController]
 [Route("github/feedback")]
-public class GitHubIssuesController : ControllerBase
+public class GitHubIssuesController : PrismaBaseController
 {
     private readonly IGitHubApiService _gitHubApiService;
     private readonly ILogger<GitHubIssuesController> _logger;
