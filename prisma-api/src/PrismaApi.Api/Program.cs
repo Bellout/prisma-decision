@@ -173,6 +173,7 @@ public class Program
         builder.Services.AddScoped<IAssessmentService, AssessmentService>();
         builder.Services.AddScoped<IDecisionQualityAssessmentService, DecisionQualityAssessmentService>();
         builder.Services.AddHttpClient<IFastApiService, FastApiService>();
+        builder.Services.AddHttpClient<IGitHubApiTokenService, GitHubApiTokenService>();
         builder.Services.AddHttpClient<IGitHubApiService, GitHubApiService>();
 
         if (isPublicInstance || isResearchInstance)

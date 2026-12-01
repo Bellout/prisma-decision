@@ -10,7 +10,6 @@ using PrismaApi.Api.Controllers;
 using PrismaApi.Application.Interfaces.Services;
 using PrismaApi.Application.Services;
 using PrismaApi.Domain.Dtos;
-using PrismaApi.Infrastructure.Caching;
 
 namespace PrismaApi.Test.ServiceTests;
 
@@ -29,7 +28,6 @@ public class GitHubApiServiceTests
             new { number = 42, html_url = "https://github.com/example/repo/issues/42", body = Body("Existing feedback", "Another user") }
         }));
         using var client = new HttpClient(handler);
-        using var cache = CreateTokenCache();
         var aiApi = new FakeAiApi
         {
             Result = new GitHubIssueDuplicateCheckResultDto
@@ -38,7 +36,7 @@ public class GitHubApiServiceTests
                 Duplicates = duplicate ? [new GitHubIssueDuplicateDto { IssueNumber = 42 }] : []
             }
         };
-        var service = new GitHubApiService(client, new ConfigurationBuilder().Build(), cache, aiApi);
+        var service = new GitHubApiService(client, new ConfigurationBuilder().Build(), new FakeTokenService(), aiApi);
         var controller = new GitHubIssuesController(service, NullLogger<GitHubIssuesController>.Instance);
         var dto = new GitHubIssueIncomingDto { Feedback = Body("Keep unsaved changes."), Type = "Bug" };
 
@@ -71,8 +69,7 @@ public class GitHubApiServiceTests
         using var handler = new GitHubHandler(JsonSerializer.Serialize(pullRequests),
             """[{"number":101,"html_url":"https://github.com/example/repo/issues/101","body":null}]""");
         using var client = new HttpClient(handler);
-        using var cache = CreateTokenCache();
-        var service = new GitHubApiService(client, new ConfigurationBuilder().Build(), cache, new FakeAiApi());
+        var service = new GitHubApiService(client, new ConfigurationBuilder().Build(), new FakeTokenService(), new FakeAiApi());
 
         var issues = await service.GetOpenIssuesAsync();
 
@@ -96,9 +93,8 @@ public class GitHubApiServiceTests
             ListingStatus = HttpStatusCode.ServiceUnavailable
         };
         using var client = new HttpClient(handler);
-        using var cache = CreateTokenCache();
         var aiApi = new FakeAiApi();
-        var service = new GitHubApiService(client, new ConfigurationBuilder().Build(), cache, aiApi);
+        var service = new GitHubApiService(client, new ConfigurationBuilder().Build(), new FakeTokenService(), aiApi);
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             service.CreateIssueAsync(new GitHubIssueIncomingDto { Feedback = Body("New feedback"), Type = "Bug" }));
@@ -109,22 +105,22 @@ public class GitHubApiServiceTests
     }
 
     [Fact]
-    public async Task InstallationToken_IsCachedUnderTheLookupKey()
+    public async Task GetInstallationToken_SecondCall_UsesCachedToken()
     {
         using var rsa = RSA.Create(2048);
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GitHubApi:AppId"] = "123",
             ["GitHubApi:InstallationId"] = "456",
-            ["GitHubApi:PrivateKey"] = rsa.ExportRSAPrivateKeyPem()
+            ["GitHubApi:PrivateKeyBase64"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(rsa.ExportRSAPrivateKeyPem()))
         }).Build();
         using var handler = new GitHubHandler("[]", "[]");
         using var client = new HttpClient(handler);
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var service = new GitHubApiService(client, configuration, cache, new FakeAiApi());
+        var service = new GitHubApiTokenService(client, configuration, cache);
 
-        await service.GetOpenIssuesAsync();
-        await service.GetOpenIssuesAsync();
+        Assert.Equal("test-installation-token", await service.GetInstallationTokenAsync());
+        Assert.Equal("test-installation-token", await service.GetInstallationTokenAsync());
 
         Assert.Equal(1, handler.TokenRequests);
     }
@@ -147,12 +143,10 @@ public class GitHubApiServiceTests
         }
     }
 
-    private static MemoryCache CreateTokenCache()
+    private sealed class FakeTokenService : IGitHubApiTokenService
     {
-        var cache = new MemoryCache(new MemoryCacheOptions());
-        cache.Set(CacheKeys.GetUserKey(CacheKeys.GetGitHubApiInstallationTokenKey("installation_token")),
-            "test-installation-token");
-        return cache;
+        public Task<string> GetInstallationTokenAsync(CancellationToken ct = default)
+            => Task.FromResult("test-installation-token");
     }
 
     private sealed class GitHubHandler(params string[] pages) : HttpMessageHandler
