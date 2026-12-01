@@ -13,6 +13,7 @@ import { ShapeNodeMenu } from './ShapeNodeMenu';
 import { ShapeNodeDetails } from './ShapeNodeDetails';
 import { ShapeNodeTable } from './ShapeNodeTable';
 import { ShapeArcHandle } from './ShapeArcHandle';
+import { ValueOfInformationChip } from '../../../common/ValueOfInformation/ValueOfInformationChip';
 
 export const ShapeNode = ({ id, data, selected, type }: NodeProps<ReactFlowInfluenceNode>) => {
 	const { issue, inProgress, isTarget } = useInfluenceNodeCommon(id, data.issue_id);
@@ -119,6 +120,15 @@ export const ShapeNode = ({ id, data, selected, type }: NodeProps<ReactFlowInflu
 							</span>
 						</div>
 						<ShapeNodeStatus nodeId={id} issue={issue} />
+						<ValueOfInformationChip
+							issue={issue}
+							className={cn(
+								'absolute bottom-full left-1/2 mb-2 -translate-x-1/2 transition-opacity',
+								// Step aside for the table trigger, which shares this spot.
+								String.raw`group-has-[.influence-shape-body:hover,.influence-shape-control:hover,[aria-haspopup=menu][aria-expanded=true]]/shape:pointer-events-none group-has-[.influence-shape-body:hover,.influence-shape-control:hover,[aria-haspopup=menu][aria-expanded=true]]/shape:opacity-0 in-[.react-flow\_\_node:focus-visible]:pointer-events-none in-[.react-flow\_\_node:focus-visible]:opacity-0`,
+								tableOpen && 'pointer-events-none opacity-0',
+							)}
+						/>
 						<ShapeNodeTable
 							nodeId={id}
 							issue={issue}
