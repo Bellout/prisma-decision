@@ -50,7 +50,19 @@ export const getParentStateLookups = (issues: Issue[]): ParentStateLookups => {
 	return lookups;
 };
 
-export const getDiscreteValueRows = <T extends ParentStateValue>(values: T[], issues: Issue[]) => {
+/** Stored order first (ids missing from it keep their place after), for the prototype's state order */
+const applyStateOrder = <S extends { id: string }>(states: S[], stored: string[] = []) => {
+	const rank = new Map(stored.map((id, index) => [id, index]));
+	const rankOf = (state: S) => rank.get(state.id) ?? stored.length;
+	return [...states].sort((a, b) => rankOf(a) - rankOf(b));
+};
+
+/** stateOrders: uncertainty issue id → its outcome ids low → high (Table settings) */
+export const getDiscreteValueRows = <T extends ParentStateValue>(
+	values: T[],
+	issues: Issue[],
+	stateOrders: Record<string, string[]> = {},
+) => {
 	const lookups = getParentStateLookups(issues);
 
 	if (!values.length) {
@@ -77,7 +89,10 @@ export const getDiscreteValueRows = <T extends ParentStateValue>(values: T[], is
 		}
 
 		if (issue.type === 'Uncertainty') {
-			const states = sortByCreatedAt(issue.uncertainty.outcomes)
+			const states = applyStateOrder(
+				sortByCreatedAt(issue.uncertainty.outcomes),
+				stateOrders[issue.id],
+			)
 				.filter(outcome => parentOutcomeIds.has(outcome.id))
 				.map(outcome => ({ id: outcome.id, name: outcome.name }));
 			if (states.length) {

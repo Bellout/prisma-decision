@@ -10,6 +10,7 @@ import { sortByCreatedAt } from '../../../../utils/sortByCreatedAt';
 import { Issue } from '../../../../validators';
 import { useGetProbabilityTables } from '../../../../hooks/api/useGetProbabilityTables';
 import { getDiscreteValueRows } from '../ConditionalTable/getDiscreteValueRows';
+import { useOutcomeOrders } from './useProbabilityTableSettings';
 
 export const useProbablityTable = (issue: Issue) => {
 	const issues = useSelectedProjectIssues();
@@ -19,6 +20,12 @@ export const useProbablityTable = (issue: Issue) => {
 	const { data: probabilityTables } = useGetProbabilityTables();
 	const discreteProbabilities =
 		probabilityTables.find(pt => pt.issue_id === issue.id)?.discrete_probabilities || [];
+	const uncertaintyIds = useMemo(
+		() => issues.filter(other => other.type === 'Uncertainty').map(other => other.id),
+		[issues],
+	);
+	// Parent states follow each parent's own Table settings order (kept in this browser)
+	const stateOrders = useOutcomeOrders(uncertaintyIds);
 	const restrictedEntries = useMemo(
 		() => getRestrictedEntriesForTargetNode(issue.node.id, edges, restrictionTables),
 		[edges, issue.node.id, restrictionTables],
@@ -28,6 +35,6 @@ export const useProbablityTable = (issue: Issue) => {
 		childOutcomes,
 		restrictedEntries,
 		restrictedCells: getRestrictedProbabilityIds(discreteProbabilities, restrictedEntries),
-		...getDiscreteValueRows(discreteProbabilities, issues),
+		...getDiscreteValueRows(discreteProbabilities, issues, stateOrders),
 	};
 };

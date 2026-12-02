@@ -1,10 +1,4 @@
-import {
-	MenuButton,
-	MenuProvider,
-	Popover,
-	PopoverDisclosure,
-	PopoverProvider,
-} from '@ariakit/react';
+import { MenuButton, MenuProvider } from '@ariakit/react';
 import { Button, Icon } from '@equinor/eds-core-react/next';
 import { arrow_drop_down, check } from '@equinor/eds-icons';
 import { Fragment, ReactNode } from 'react';
@@ -19,9 +13,15 @@ import {
 	isDistribution,
 	makeBaseline,
 } from './noisyMax';
-import { OutcomeOrderList } from './OutcomeOrderList';
 import { ProbabilityInput, SumCell } from './ProbabilityTableCells';
-import { fixProbabilitySum, isRowValid, ProbabilityCell, toScale } from './probabilityTableMath';
+import { sumColumnStyle } from './probabilityFormat';
+import {
+	fixProbabilitySum,
+	isRowValid,
+	ProbabilityCell,
+	roundRow,
+	toScale,
+} from './probabilityTableMath';
 import { TableMenu, TableMenuItem } from './TableMenu';
 import { GuidanceBanner } from './TableToolbar';
 import { useLiveRebalance } from './useLiveRebalance';
@@ -43,8 +43,8 @@ export const NoisyMaxParameters = ({
 	settings,
 	keepRowsAtOne,
 	coloured,
+	decimals,
 	onChange,
-	onOrderChange,
 	onExitModel,
 }: {
 	issueName: string;
@@ -55,10 +55,11 @@ export const NoisyMaxParameters = ({
 	parents: ParentDescriptor[];
 	settings: NoisyMaxSettings;
 	keepRowsAtOne: boolean;
+	/** Decimal places that parameter values are saved to */
+	decimals: number;
 	/** Probability colours on */
 	coloured: boolean;
 	onChange: (next: NoisyMaxSettings) => void;
-	onOrderChange: (ids: string[]) => void;
 	/** Back to No model, for rows a Noisy-MAX can't express */
 	onExitModel: () => void;
 }) => {
@@ -78,7 +79,12 @@ export const NoisyMaxParameters = ({
 			disabled: false,
 		}));
 	const setRow = (row: RowRef, values: number[]) => {
-		const record = Object.fromEntries(outcomeIds.map((id, i) => [id, values[i]]));
+		const rounded = roundRow(
+			values,
+			values.map(() => false),
+			decimals,
+		);
+		const record = Object.fromEntries(outcomeIds.map((id, i) => [id, rounded[i]]));
 		if (!row) return onChange({ ...settings, leak: record });
 		onChange({
 			...settings,
@@ -109,6 +115,7 @@ export const NoisyMaxParameters = ({
 								disabled={false}
 								readOnly={false}
 								locked={false}
+								decimals={decimals}
 								adjusted={preview.adjusted.has(index)}
 								coloured={coloured}
 								onDraftChange={value => live.draft(key, index, value)}
@@ -119,8 +126,9 @@ export const NoisyMaxParameters = ({
 							/>
 						</td>
 					))}
-					<td className='px-1 py-1 text-center'>
+					<td className='px-1 py-1 text-left' style={sumColumnStyle(decimals)}>
 						<SumCell
+							decimals={decimals}
 							sum={preview.sumCells.reduce((sum, cell) => sum + cell.value, 0)}
 							invalidCount={isRowValid(preview.sumCells) ? 0 : 1}
 							configurationCount={1}
@@ -160,26 +168,7 @@ export const NoisyMaxParameters = ({
 				<span className='text-(--eds-text-primary)'>
 					{scaleOutcomes.map(outcome => outcome.name).join(' · ')}
 				</span>
-				<PopoverProvider placement='bottom-start'>
-					<PopoverDisclosure render={<Button variant='ghost' size='small' />}>
-						Change
-					</PopoverDisclosure>
-					<Popover
-						portal
-						gutter={4}
-						className='nodrag nopan nowheel z-[1100] flex w-72 flex-col gap-2 rounded-sm border border-(--eds-color-border-subtle) bg-(--eds-color-bg-floating) p-4 shadow-md outline-none'
-						onClick={event => event.stopPropagation()}
-						onPointerDown={event => event.stopPropagation()}
-						onKeyDown={event => event.stopPropagation()}
-					>
-						<span className='text-sm font-medium'>Outcome scale order</span>
-						<p className='text-xs text-(--eds-text-secondary)'>
-							Noisy-MAX needs the outcomes of {issueName} from low to high. A parent
-							can only push the outcome up this scale.
-						</p>
-						<OutcomeOrderList outcomes={scaleOutcomes} onChange={onOrderChange} />
-					</Popover>
-				</PopoverProvider>
+				<span>Change it in Table settings.</span>
 			</div>
 			<div className='min-h-0 overflow-auto'>
 				<table className='w-max border-collapse text-left text-sm'>
@@ -197,7 +186,12 @@ export const NoisyMaxParameters = ({
 									{outcome.name}
 								</th>
 							))}
-							<th className='px-2 py-1 align-bottom leading-5 font-bold'>Sum</th>
+							<th
+								className='px-2 py-1 pl-3 align-bottom leading-5 font-bold'
+								style={sumColumnStyle(decimals)}
+							>
+								Sum
+							</th>
 						</tr>
 					</thead>
 					<tbody className='border-b border-(--eds-border-non-interactive-neutral-muted)'>

@@ -18,6 +18,12 @@ export const ShapeEdge = ({
 	);
 
 	return (
-		<InfluenceEdge {...props} source={sourceId} target={targetId} data={{ ...data, route }} />
+		<InfluenceEdge
+			{...props}
+			source={sourceId}
+			target={targetId}
+			data={{ ...data, route }}
+			variant='shape'
+		/>
 	);
 };

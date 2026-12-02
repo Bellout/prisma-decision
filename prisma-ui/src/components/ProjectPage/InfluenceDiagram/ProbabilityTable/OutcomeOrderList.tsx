@@ -7,8 +7,8 @@ import { formatProbability } from './probabilityFormat';
 type Outcome = { id: string; name: string; disabled?: boolean };
 
 /**
- * Outcomes from low to high on the scale used by definitions and Noisy-MAX. Drag a row, or use
- * the up/down buttons from the keyboard. Optional bars show each outcome's probability.
+ * Outcomes from low to high: the column order and the scale used by definitions and Noisy-MAX.
+ * Drag a row, or use the up/down buttons from the keyboard. Optional bars show probabilities.
  */
 export const OutcomeOrderList = ({
 	outcomes,
@@ -46,7 +46,7 @@ export const OutcomeOrderList = ({
 	};
 
 	return (
-		<ol className='flex flex-col' aria-label='Outcome scale order, low to high'>
+		<ol className='flex flex-col gap-1' aria-label='Outcome scale order, low to high'>
 			{shown.map((outcome, index) => (
 				<li
 					key={outcome.id}
@@ -67,7 +67,7 @@ export const OutcomeOrderList = ({
 					onDrop={event => event.preventDefault()}
 					onDragEnd={endDrag}
 					className={cn(
-						'flex h-8 items-center gap-2 rounded-sm text-xs',
+						'flex h-9 items-center gap-2 rounded-sm border border-(--eds-border-non-interactive-neutral-muted) bg-(--eds-color-bg-floating) pl-2 text-sm',
 						dragging === index &&
 							'bg-(--eds-background-interactive-neutral-muted-hover)',
 					)}

@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { useSelectedProjectIssues } from '../../../hooks/useSelectedProjectIssues';
 import { EditIssueSheet } from '../../common/EditIssueSheet/EditIssueSheet';
-import { ConnectionLine } from './ConnectingLine';
+import { ConnectionLine, ShapeConnectionLine } from './ConnectingLine';
 import { DecisionNode } from './DecisionNode';
 import { InfluenceEdge } from './InfluenceEdge';
 import { UncertaintyNode } from './UncertaintyNode';
@@ -96,7 +96,9 @@ export const InfluenceDiagram = () => {
 					}}
 					nodeTypes={view === 'shape' ? shapeNodeTypes : nodeTypes}
 					edgeTypes={view === 'shape' ? shapeEdgeTypes : edgeTypes}
-					connectionLineComponent={ConnectionLine}
+					connectionLineComponent={
+						view === 'shape' ? ShapeConnectionLine : ConnectionLine
+					}
 					onConnect={onConnect}
 					isValidConnection={isValidConnection}
 					proOptions={{ hideAttribution: true }}

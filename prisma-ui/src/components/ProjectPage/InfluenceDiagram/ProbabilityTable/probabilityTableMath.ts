@@ -45,6 +45,53 @@ export const roundProbabilities = (values: number[], decimals = 3): number[] => 
 export const rowSum = (cells: ProbabilityCell[]): number =>
 	cells.reduce((sum, cell) => sum + (cell.disabled ? 0 : cell.value), 0);
 
+/**
+ * Table precision: rounds a row to a number of decimal places. A row at 1 stays at 1: the rounding
+ * error goes to the free cells closest to the next step. Rows that aren't at 1 round cell by cell.
+ */
+export const roundRow = (
+	values: number[],
+	disabled: boolean[],
+	decimals: number,
+	locked: boolean[] = [],
+): number[] => {
+	const round = (value: number) => Number(value.toFixed(decimals));
+	const result = values.map((value, i) => (disabled[i] ? value : round(value)));
+	const sum = values.reduce((total, value, i) => total + (disabled[i] ? 0 : value), 0);
+	const free = values.flatMap((_, i) => (disabled[i] || locked[i] ? [] : [i]));
+	if (!isRowSumValid(sum)) return result;
+	const enabled = values.flatMap((_, i) => (disabled[i] ? [] : [i]));
+	if (!free.length) {
+		const rounded = roundProbabilities(
+			enabled.map(i => values[i]),
+			decimals,
+		);
+		enabled.forEach((i, k) => (result[i] = rounded[k]));
+		return result;
+	}
+	const lockedSum = values.reduce(
+		(total, _, i) => total + (!disabled[i] && locked[i] ? result[i] : 0),
+		0,
+	);
+	if (lockedSum > 1) {
+		const rounded = roundProbabilities(
+			enabled.map(i => values[i]),
+			decimals,
+		);
+		enabled.forEach((i, k) => (result[i] = rounded[k]));
+		return result;
+	}
+	const freeSum = Math.max(0, 1 - lockedSum);
+	const freeTotal = free.reduce((total, i) => total + values[i], 0);
+	// Scale the free cells so the rounded row lands on exactly 1
+	const rounded = roundProbabilities(
+		free.map(i => (freeTotal ? (values[i] / freeTotal) * freeSum : freeSum / free.length)),
+		decimals,
+	);
+	free.forEach((i, k) => (result[i] = rounded[k]));
+	return result;
+};
+
 export const isRowValid = (cells: ProbabilityCell[]): boolean =>
 	cells.every(cell => cell.disabled) || isRowSumValid(rowSum(cells));
 
@@ -495,7 +542,7 @@ export const validateDefinition = (
 
 export const definitionLabels: Record<DefinitionType, string> = {
 	Manual: 'Manual',
-	BellCurve: 'Bell-curve',
+	BellCurve: 'Bell',
 	Uniform: 'Uniform',
 	Triangular: 'Triangular',
 	Expression: 'Expression',
@@ -515,7 +562,7 @@ export const formatDefinition = (definition: Definition, outcomeCount: number): 
 		case 'Manual':
 			return 'Manual values';
 		case 'BellCurve':
-			return `Bell-curve · centre ${formatNumber(toPosition(definition.centre, outcomeCount))} · spread ${formatNumber(definition.sd * outcomeCount)}`;
+			return `Bell · centre ${formatNumber(toPosition(definition.centre, outcomeCount))} · spread ${formatNumber(definition.sd * outcomeCount)}`;
 		case 'Uniform':
 			return `Uniform · ${formatNumber(definition.min)} to ${formatNumber(definition.max)}`;
 		case 'Triangular':

@@ -8,6 +8,7 @@ import { TableMenu, TableMenuItem, TableSubmenu } from './TableMenu';
 import { DefinitionMenuChoice, formatProbability, MIXED, SharedValue } from './probabilityFormat';
 import { SumFix } from './probabilityTableMath';
 import { DefinitionChoiceItems } from './TableToolbar';
+import { useCellScrub } from './useCellScrub';
 
 /**
  * Probability colours: five equal steps on a fixed 0–1 scale, so tables can be compared.
@@ -54,6 +55,10 @@ type ProbabilityInputProps = {
 	adjusted?: boolean;
 	/** Probability colours (heatmap) on */
 	coloured?: boolean;
+	/** Decimal places that scrubbing rounds to (Table settings) */
+	decimals?: number;
+	/** Shown while scrubbing, e.g. "Sets 3 rows" on a collapsed group */
+	scrubHint?: string;
 	onCommit: (value: number) => void;
 	onDraftChange?: (value: number | undefined) => void;
 	onContextMenu: (event: React.MouseEvent<HTMLElement>) => void;
@@ -70,6 +75,8 @@ export const ProbabilityInput = ({
 	machineFilled,
 	adjusted,
 	coloured,
+	decimals = 2,
+	scrubHint,
 	onCommit,
 	onDraftChange,
 	onContextMenu,
@@ -84,6 +91,30 @@ export const ProbabilityInput = ({
 		setShown(display);
 		setDraft(display);
 	}
+
+	const scrubbable = !disabled && !readOnly && !locked;
+	const restore = () => {
+		setDraft(display);
+		onDraftChange?.(undefined);
+	};
+	const setScrubbed = (next: number) => {
+		setDraft(formatProbability(next));
+		onDraftChange?.(next);
+	};
+	const scrub = useCellScrub({
+		enabled: scrubbable,
+		decimals,
+		hint: scrubHint,
+		start: () => parseDraft(draft) ?? (value === MIXED ? 0 : value),
+		preview: setScrubbed,
+		commit: next => {
+			onDraftChange?.(undefined);
+			if (next === value) return setDraft(display);
+			setDraft(formatProbability(next));
+			onCommit(next);
+		},
+		restore,
+	});
 
 	const commit = () => {
 		onDraftChange?.(undefined);
@@ -103,63 +134,81 @@ export const ProbabilityInput = ({
 	};
 
 	return (
-		<Input
-			aria-label={label}
-			title={disabled ? 'Disabled by a restriction on a parent edge.' : readOnlyReason}
-			inputMode='decimal'
-			value={draft}
-			placeholder={value === MIXED ? 'Mix' : undefined}
-			disabled={disabled}
-			readOnly={readOnly || locked}
-			endAdornment={
-				locked ? (
-					<Icon
-						data={lock}
-						size='sm'
-						className={cn(inverted && 'text-(--eds-icon-inverted)')}
-					/>
-				) : machineFilled && !disabled ? (
-					<span
-						aria-hidden
-						className={cn(
-							'block size-1.25 rounded-full',
-							inverted ? 'bg-(--eds-text-inverted)' : 'bg-(--eds-text-secondary)',
-						)}
-					/>
-				) : undefined
-			}
-			className={cn(
-				'nodrag nopan h-9 min-w-13.25 px-2 [&_.control]:[field-sizing:content] [&_.control]:w-auto [&_.control]:min-w-[4ch] [&_.control]:flex-none [&_.control]:tabular-nums',
-				value === MIXED &&
-					'[&_.control]:[--_placeholder-text-color:var(--eds-text-primary)]',
-				step !== undefined && colourSteps[step],
-				inverted && '[&_.control]:text-(--eds-text-inverted)!',
-				adjusted && 'bg-(--eds-background-non-interactive-accent-muted)!',
-			)}
-			onChange={event => {
-				setDraft(event.target.value);
-				onDraftChange?.(parseDraft(event.target.value));
-			}}
-			onFocus={event => event.currentTarget.select()}
-			onBlur={commit}
-			onContextMenu={onContextMenu}
-			onDoubleClick={readOnly ? onDoubleClick : undefined}
-			onKeyDown={event => {
-				event.stopPropagation();
-				if (event.key === 'Enter') event.currentTarget.blur();
-				if (event.key === 'Escape') {
-					const input = event.currentTarget;
-					setDraft(display);
-					onDraftChange?.(undefined);
-					requestAnimationFrame(() => input.blur());
+		<div ref={scrub.cellRef} className='relative'>
+			<Input
+				aria-label={label}
+				title={disabled ? 'Disabled by a restriction on a parent edge.' : readOnlyReason}
+				inputMode='decimal'
+				value={draft}
+				placeholder={value === MIXED ? 'Mix' : undefined}
+				disabled={disabled}
+				readOnly={readOnly || locked}
+				endAdornment={
+					locked ? (
+						<Icon
+							data={lock}
+							size='sm'
+							className={cn(inverted && 'text-(--eds-icon-inverted)')}
+						/>
+					) : machineFilled && !disabled ? (
+						<span
+							aria-hidden
+							className={cn(
+								'block size-1.25 rounded-full',
+								inverted ? 'bg-(--eds-text-inverted)' : 'bg-(--eds-text-secondary)',
+							)}
+						/>
+					) : undefined
 				}
-			}}
-		/>
+				className={cn(
+					'nodrag nopan h-9 min-w-13.25 px-2 [&_.control]:[field-sizing:content] [&_.control]:w-auto [&_.control]:min-w-[4ch] [&_.control]:flex-none [&_.control]:tabular-nums',
+					value === MIXED &&
+						'[&_.control]:[--_placeholder-text-color:var(--eds-text-primary)]',
+					step !== undefined && colourSteps[step],
+					inverted && '[&_.control]:text-(--eds-text-inverted)!',
+					adjusted && 'bg-(--eds-background-non-interactive-accent-muted)!',
+				)}
+				onChange={event => {
+					setDraft(event.target.value);
+					onDraftChange?.(parseDraft(event.target.value));
+				}}
+				onFocus={event => event.currentTarget.select()}
+				onBlur={commit}
+				onContextMenu={onContextMenu}
+				onDoubleClick={readOnly ? onDoubleClick : undefined}
+				onKeyDown={event => {
+					event.stopPropagation();
+					const stepped = scrub.stepByKey(
+						event,
+						parseDraft(draft) ?? (value === MIXED ? 0 : value),
+					);
+					if (stepped !== undefined) setScrubbed(stepped);
+					if (event.key === 'Enter') event.currentTarget.blur();
+					if (event.key === 'Escape') {
+						const input = event.currentTarget;
+						setDraft(display);
+						onDraftChange?.(undefined);
+						requestAnimationFrame(() => input.blur());
+					}
+				}}
+			/>
+			{scrubbable && (
+				<div
+					{...scrub.zoneProps}
+					className={cn(
+						'absolute inset-y-0 right-0 w-3 cursor-ew-resize touch-none rounded-r-sm hover:bg-(--eds-background-interactive-neutral-muted-hover)',
+						scrub.scrubbing && 'bg-(--eds-background-interactive-neutral-muted-hover)',
+					)}
+				/>
+			)}
+			{scrub.overlay}
+		</div>
 	);
 };
 
 type SumCellProps = {
 	sum: number;
+	decimals: number;
 	invalidCount: number;
 	configurationCount: number;
 	outcomes: { name: string; available: boolean }[];
@@ -168,6 +217,7 @@ type SumCellProps = {
 
 export const SumCell = ({
 	sum,
+	decimals,
 	invalidCount,
 	configurationCount,
 	outcomes,
@@ -175,16 +225,20 @@ export const SumCell = ({
 }: SumCellProps) => {
 	if (!invalidCount) {
 		if (configurationCount > 1) return null;
-		return <span className='px-2 text-sm text-(--eds-text-on-muted-success)'>∑=1</span>;
+		return (
+			<span className='px-2 text-sm text-(--eds-text-on-muted-success) tabular-nums'>
+				∑=1
+			</span>
+		);
 	}
 	const single = configurationCount === 1;
 	const difference = 1 - sum;
-	const label = single ? `∑=${Number(sum.toFixed(2))}` : `∑≠1 ×${invalidCount}`;
+	const label = single ? `∑=${Number(sum.toFixed(decimals))}` : `∑≠1 ×${invalidCount}`;
 
 	return (
 		<MenuProvider placement='bottom-start'>
 			<MenuButton
-				className='nodrag h-9 cursor-pointer rounded-sm bg-(--eds-background-interactive-danger-muted-default) px-2 text-sm whitespace-nowrap text-(--eds-text-on-muted-danger) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--eds-color-border-focus)'
+				className='nodrag h-9 cursor-pointer rounded-sm bg-(--eds-background-interactive-danger-muted-default) px-2 text-sm whitespace-nowrap text-(--eds-text-on-muted-danger) tabular-nums hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--eds-color-border-focus)'
 				title={
 					single
 						? `The probabilities add up to ${Number(sum.toFixed(4))}, not 1.`

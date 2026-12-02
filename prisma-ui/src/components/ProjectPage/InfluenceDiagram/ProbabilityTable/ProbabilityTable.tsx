@@ -19,7 +19,7 @@ import {
 	startNoisyMax,
 } from './noisyMax';
 import { NoisyMaxParameters } from './NoisyMaxParameters';
-import { DefinitionMenuChoice, MIXED, SharedValue } from './probabilityFormat';
+import { DefinitionMenuChoice, MIXED, SharedValue, sumColumnStyle } from './probabilityFormat';
 import { DefinitionButton, ProbabilityInput, SumCell } from './ProbabilityTableCells';
 import {
 	Definition,
@@ -35,11 +35,14 @@ import {
 	NonManualDefinition,
 	ProbabilityCell,
 	resolveScaleOrder,
+	roundRow,
 	rowSum,
 	SumFix,
+	toScale,
 } from './probabilityTableMath';
 import { buildDisplayRows, TreeConfiguration } from './probabilityTableTree';
 import { TableMenu, TableMenuItem } from './TableMenu';
+import { TableSettings } from './TableSettings';
 import { ConfirmBanner, TableModel, TableToolbar } from './TableToolbar';
 import { useLiveRebalance } from './useLiveRebalance';
 import { useProbablityTable } from './useProbablityTable';
@@ -67,7 +70,6 @@ type CellMenu = {
 type Pending = {
 	kind: 'fill';
 	definition: NonManualDefinition;
-	scaleOrder: string[];
 	filled: number;
 };
 
@@ -141,9 +143,28 @@ export const ProbabilityTable = ({
 	ref,
 	embedded,
 }: ProbabilityTableProps) => {
-	const { childOutcomes, parents, rows, lookups, restrictedEntries } = useProbablityTable(issue);
+	const {
+		childOutcomes: createdOutcomes,
+		parents,
+		rows,
+		lookups,
+		restrictedEntries,
+	} = useProbablityTable(issue);
 	const { mutate: updateProbabilities, isPending } = useBulkUpdateDiscreteProbabilities();
 	const [settings, updateSettings] = useProbabilityTableSettings(issue.id);
+	// Columns follow the state order from Table settings (low → high), so the scale order below is
+	// always the column order. Values are keyed by outcome id and move with their column.
+	const childOutcomes = useMemo(
+		() =>
+			toScale(
+				createdOutcomes,
+				resolveScaleOrder(
+					createdOutcomes.map(outcome => outcome.id),
+					settings.outcomeOrder,
+				),
+			),
+		[createdOutcomes.map(outcome => outcome.id).join(), settings.outcomeOrder],
+	);
 	const [cellMenu, setCellMenu] = useState<CellMenu | null>(null);
 	const [definitionRequest, setDefinitionRequest] = useState<DefinitionState | null>(null);
 	const [pending, setPending] = useState<Pending | null>(null);
@@ -155,6 +176,7 @@ export const ProbabilityTable = ({
 		[outcomeIds, settings.outcomeOrder],
 	);
 	const scaleOrderIds = order.map(index => outcomeIds[index]);
+	const decimals = settings.decimals;
 	const cellMenuStore = useMenuStore({
 		open: !!cellMenu,
 		setOpen: open => !open && setCellMenu(null),
@@ -237,14 +259,25 @@ export const ProbabilityTable = ({
 		};
 	}, [displayRows, settings.noisyMax?.enabled, settings.noisyMax?.view]);
 
-	const save = (updates: Update[], locks?: (key: string) => string[] | undefined) => {
-		const records = updates.flatMap(({ configuration, values }) =>
-			configuration.records.flatMap((record, index) =>
-				record && record.probability !== values[index]
-					? [{ ...record, probability: values[index] }]
+	/** Every write goes through here; values are rounded to the table's decimal places */
+	const save = (
+		updates: Update[],
+		locks?: (key: string) => string[] | undefined,
+		precision = decimals,
+	) => {
+		const records = updates.flatMap(({ configuration, values }) => {
+			const rounded = roundRow(
+				values,
+				configuration.cells.map(cell => cell.disabled),
+				precision,
+				configuration.cells.map(cell => cell.locked),
+			);
+			return configuration.records.flatMap((record, index) =>
+				record && record.probability !== rounded[index]
+					? [{ ...record, probability: rounded[index] }]
 					: [],
-			),
-		);
+			);
+		});
 		if (records.length) updateProbabilities(records);
 		updateSettings(previous => {
 			const definitions = { ...previous.definitions };
@@ -326,79 +359,54 @@ export const ProbabilityTable = ({
 			);
 	};
 
-	/**
-	 * A new scale order also recalculates every other row that has a definition, so all rows
-	 * keep using the same outcome scale.
-	 */
-	const applyDefinition = (
-		targets: Configuration[],
-		definition: NonManualDefinition,
-		nextOrderIds = scaleOrderIds,
-	) => {
-		const nextOrder = resolveScaleOrder(outcomeIds, nextOrderIds);
-		const orderChanged = nextOrder.join() !== order.join();
+	const applyDefinition = (targets: Configuration[], definition: NonManualDefinition) => {
 		// Targets can come from an earlier render (an open editor); use the current rows
 		const targetKeys = new Set(targets.map(target => target.key));
-		const current = configurations.filter(configuration => targetKeys.has(configuration.key));
-		const others = orderChanged
-			? configurations.filter(
-					configuration =>
-						!targetKeys.has(configuration.key) &&
-						configuration.definition.type !== 'Manual',
-				)
-			: [];
-		const results = [
-			...current.map(configuration => ({ configuration, definition })),
-			...others.map(configuration => ({
+		const results = configurations
+			.filter(configuration => targetKeys.has(configuration.key))
+			.map(configuration => ({
 				configuration,
-				definition: configuration.definition as NonManualDefinition,
-			})),
-		].map(({ configuration, definition }) => ({
-			configuration,
-			definition,
-			result: getDefinitionProbabilities(
-				definition,
-				configuration.cells.map(cell => cell.disabled),
-				nextOrder,
-			),
-		}));
+				result: getDefinitionProbabilities(
+					definition,
+					configuration.cells.map(cell => cell.disabled),
+					order,
+				),
+			}));
 		const failed = results.find(({ result }) => 'error' in result);
 		if (failed && 'error' in failed.result) {
 			showErrorToast(failed.result.error);
 			return;
 		}
 		save(
-			results.map(({ configuration, definition, result }) => ({
+			results.map(({ configuration, result }) => ({
 				configuration,
 				values: 'values' in result ? result.values : [],
 				definition,
 			})),
 			() => [],
 		);
-		if (orderChanged) updateSettings(previous => ({ ...previous, outcomeOrder: nextOrderIds }));
 		setDefinitionRequest(null);
 	};
 
-	const fillAll = (definition: NonManualDefinition, nextOrderIds: string[], onlyEmpty: boolean) =>
+	const fillAll = (definition: NonManualDefinition, onlyEmpty: boolean) =>
 		applyDefinition(
 			onlyEmpty
 				? configurations.filter(configuration => !hasValues(configuration))
 				: configurations,
 			definition,
-			nextOrderIds,
 		);
 
 	const onDefinitionApply = (
-		request: DefinitionState,
+		targets: Configuration[],
 		definition: NonManualDefinition,
-		nextOrderIds: string[],
+		isFillAll = false,
 	) => {
-		if (!request.fillAll) return applyDefinition(request.targets, definition, nextOrderIds);
+		if (!isFillAll) return applyDefinition(targets, definition);
 		// Filling every row never silently replaces values someone typed
 		const filled = configurations.filter(hasValues).length;
-		if (!filled) return fillAll(definition, nextOrderIds, false);
+		if (!filled) return fillAll(definition, false);
 		setDefinitionRequest(null);
-		setPending({ kind: 'fill', definition, scaleOrder: nextOrderIds, filled });
+		setPending({ kind: 'fill', definition, filled });
 	};
 
 	const noisyParents = useMemo(
@@ -407,22 +415,62 @@ export const ProbabilityTable = ({
 	);
 
 	/** Stores the parameters and, once every parameter row is complete, recalculates every row */
-	const recalculateNoisyMax = (next: NoisyMaxSettings, nextOrderIds = scaleOrderIds) => {
-		updateSettings(previous => ({ ...previous, noisyMax: next, outcomeOrder: nextOrderIds }));
+	const recalculateNoisyMax = (next: NoisyMaxSettings) => {
+		updateSettings(previous => ({ ...previous, noisyMax: next }));
 		if (!next.enabled) return;
-		const nextOrder = resolveScaleOrder(outcomeIds, nextOrderIds);
-		const model = buildModel(next, noisyParents, outcomeIds, nextOrder);
+		const model = buildModel(next, noisyParents, outcomeIds, order);
 		if (getIncompleteRows(model).length) return;
 		save(
 			configurations.map(configuration => ({
 				configuration,
 				values: applyRestrictions(
-					fromScale(calculateConfiguration(model, configuration.path), nextOrder),
+					fromScale(calculateConfiguration(model, configuration.path), order),
 					configuration.cells.map(cell => cell.disabled),
 				),
 				definition: MANUAL,
 			})),
 		);
+	};
+
+	/**
+	 * Table settings. A new state order recalculates every row with a distribution, or every row
+	 * when Noisy-MAX is on, on the new scale. The whole table is rounded to the new precision.
+	 */
+	const applyTableSettings = (next: { decimals: number; outcomeOrder: string[] }) => {
+		const nextOrder = resolveScaleOrder(outcomeIds, next.outcomeOrder);
+		const orderChanged = nextOrder.join() !== order.join();
+		const model =
+			orderChanged && noisy
+				? buildModel(noisy, noisyParents, outcomeIds, nextOrder)
+				: undefined;
+		const modelReady = !!model && !getIncompleteRows(model).length;
+		const failed: string[] = [];
+		const updates = configurations.map(configuration => {
+			const disabled = configuration.cells.map(cell => cell.disabled);
+			const current = configuration.cells.map(cell => cell.value);
+			if (model && modelReady)
+				return {
+					configuration,
+					values: applyRestrictions(
+						fromScale(calculateConfiguration(model, configuration.path), nextOrder),
+						disabled,
+					),
+				};
+			const { definition } = configuration;
+			if (!orderChanged || definition.type === 'Manual')
+				return { configuration, values: current };
+			const result = getDefinitionProbabilities(definition, disabled, nextOrder);
+			if ('error' in result) failed.push(result.error);
+			return { configuration, values: 'values' in result ? result.values : current };
+		});
+		save(updates, undefined, next.decimals);
+		updateSettings(previous => ({
+			...previous,
+			decimals: next.decimals,
+			outcomeOrder: outcomeIds.length ? nextOrder.map(index => outcomeIds[index]) : [],
+		}));
+		if (failed.length)
+			showErrorToast(`${plural(failed.length, 'row')} kept their values. ${failed[0]}`);
 	};
 
 	const startNoisy = () => {
@@ -462,9 +510,9 @@ export const ProbabilityTable = ({
 	};
 
 	/** A model edit makes the calculated values the user's own: No model keeps them from now on */
-	const editNoisyMax = (next: NoisyMaxSettings, nextOrderIds?: string[]) => {
+	const editNoisyMax = (next: NoisyMaxSettings) => {
 		updateSettings(previous => ({ ...previous, beforeModel: undefined }));
-		recalculateNoisyMax(next, nextOrderIds);
+		recalculateNoisyMax(next);
 	};
 
 	const setModel = (model: TableModel) => {
@@ -554,11 +602,22 @@ export const ProbabilityTable = ({
 			setManual(targets);
 			return;
 		}
+		// Uniform is equal probability across the available states: nothing to set up
+		if (type === 'Uniform') {
+			setPending(null);
+			const definition: NonManualDefinition = {
+				type: 'Uniform',
+				min: 0.5,
+				max: childOutcomes.length + 0.5,
+			};
+			onDefinitionApply(targets, definition, fillAll);
+			return;
+		}
 		if (!anchor) return;
 		setPending(null);
 		const current = describeDefinitions(targets, childOutcomes.length).shared;
 		setDefinitionRequest({
-			// The Bell-curve picker also offers Triangular: reopen it on that shape
+			// The Shape picker also offers Triangular: reopen it on that shape
 			type: type === 'BellCurve' && current?.type === 'Triangular' ? 'Triangular' : type,
 			initial: current,
 			anchor,
@@ -656,6 +715,14 @@ export const ProbabilityTable = ({
 						selectDefinition(configurations, type, anchor, true)
 					}
 					onResetAll={resetAll}
+					settings={
+						<TableSettings
+							decimals={decimals}
+							outcomes={childOutcomes}
+							disabled={isPending}
+							onApply={applyTableSettings}
+						/>
+					}
 				/>
 				{pending?.kind === 'fill' && (
 					<ConfirmBanner
@@ -663,14 +730,14 @@ export const ProbabilityTable = ({
 						primary={{
 							label: 'Only empty rows',
 							onClick: () => {
-								fillAll(pending.definition, pending.scaleOrder, true);
+								fillAll(pending.definition, true);
 								setPending(null);
 							},
 						}}
 						secondary={{
 							label: 'Overwrite all',
 							onClick: () => {
-								fillAll(pending.definition, pending.scaleOrder, false);
+								fillAll(pending.definition, false);
 								setPending(null);
 							},
 						}}
@@ -686,9 +753,9 @@ export const ProbabilityTable = ({
 						settings={noisy}
 						keepRowsAtOne={settings.keepRowsAtOne}
 						coloured={settings.probabilityColours}
+						decimals={decimals}
 						onChange={next => editNoisyMax(next)}
 						onExitModel={() => setModel('none')}
-						onOrderChange={ids => editNoisyMax(noisy, ids)}
 					/>
 				)}
 				{noisy?.view === 'full' && noisyIncomplete && (
@@ -746,8 +813,9 @@ export const ProbabilityTable = ({
 									<th
 										className={cn(
 											stickyHeader,
-											'px-2 py-1 align-bottom leading-5 font-bold',
+											'px-2 py-1 pl-3 align-bottom leading-5 font-bold',
 										)}
+										style={sumColumnStyle(decimals)}
 									>
 										Sum
 									</th>
@@ -864,6 +932,12 @@ export const ProbabilityTable = ({
 															locked={!noisy && shared.locked}
 															machineFilled={readOnly}
 															coloured={settings.probabilityColours}
+															decimals={decimals}
+															scrubHint={
+																single
+																	? undefined
+																	: `Sets ${plural(targets.length, 'row')}`
+															}
 															adjusted={previews.some(preview =>
 																preview.adjusted.has(index),
 															)}
@@ -908,8 +982,12 @@ export const ProbabilityTable = ({
 													</td>
 												);
 											})}
-											<td className={cn(pad, 'text-center')}>
+											<td
+												className={cn(pad, 'text-left')}
+												style={sumColumnStyle(decimals)}
+											>
 												<SumCell
+													decimals={decimals}
 													sum={rowSum(sumTargets[0].cells)}
 													invalidCount={
 														sumTargets.filter(
@@ -979,8 +1057,12 @@ export const ProbabilityTable = ({
 				<DefinitionEditor
 					key={`${definitionRequest.type}-${definitionRequest.targets.map(t => t.key).join()}`}
 					request={definitionRequest}
-					onApply={(definition, nextOrderIds) =>
-						onDefinitionApply(definitionRequest, definition, nextOrderIds)
+					onApply={definition =>
+						onDefinitionApply(
+							definitionRequest.targets,
+							definition,
+							definitionRequest.fillAll,
+						)
 					}
 					onClose={() => setDefinitionRequest(null)}
 				/>

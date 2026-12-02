@@ -13,6 +13,7 @@ import {
 	rebalanceRow,
 	resolveScaleOrder,
 	roundProbabilities,
+	roundRow,
 	rowSum,
 	validateDefinition,
 } from './probabilityTableMath';
@@ -351,10 +352,10 @@ describe('formatDefinition', () => {
 		expect(formatDefinition({ type: 'Manual' }, 6)).toBe('Manual values');
 		// Bell-curve shows centre and spread as outcome positions
 		expect(formatDefinition({ type: 'BellCurve', centre: 0.45, sd: 0.2 }, 6)).toBe(
-			'Bell-curve · centre 3.2 · spread 1.2',
+			'Bell · centre 3.2 · spread 1.2',
 		);
 		expect(formatDefinition({ type: 'BellCurve', centre: 0.5, sd: 0.3333333 }, 3)).toBe(
-			'Bell-curve · centre 2 · spread 1',
+			'Bell · centre 2 · spread 1',
 		);
 		expect(formatDefinition({ type: 'Uniform', min: 1, max: 5 }, 5)).toBe('Uniform · 1 to 5');
 		expect(formatDefinition({ type: 'Triangular', min: 1, mode: 3, max: 5 }, 5)).toBe(
@@ -528,5 +529,33 @@ describe('fillLastEmpty (default while typing)', () => {
 	});
 	it('matches the precision of the typed values', () => {
 		expect(fillLastEmpty([cell(0.125), cell(0), cell(0)], 1, 0.3)).toEqual([0.125, 0.3, 0.575]);
+	});
+});
+
+describe('roundRow', () => {
+	it('keeps a row at 1 when rounding', () => {
+		const rounded = roundRow([1 / 3, 1 / 3, 1 / 3], [false, false, false], 2);
+		expect(rounded.reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 10);
+		expect([...rounded].sort()).toEqual([0.33, 0.33, 0.34]);
+	});
+
+	it('rounds rows that are not at 1 cell by cell', () => {
+		expect(roundRow([0.123, 0.456], [false, false], 2)).toEqual([0.12, 0.46]);
+	});
+
+	it('never moves locked cells beyond their own rounding', () => {
+		expect(roundRow([0.336, 0.332, 0.332], [false, false, false], 2, [true])).toEqual([
+			0.34, 0.33, 0.33,
+		]);
+	});
+
+	it('keeps an all-locked valid row at 1 after rounding', () => {
+		const rounded = roundRow([0.505, 0.495], [false, false], 2, [true, true]);
+		expect(rounded).toEqual([0.51, 0.49]);
+		expect(rounded.reduce((sum, value) => sum + value, 0)).toBe(1);
+	});
+
+	it('leaves disabled cells alone', () => {
+		expect(roundRow([0.5049, 0, 0.4951], [false, true, false], 2)).toEqual([0.5, 0, 0.5]);
 	});
 });

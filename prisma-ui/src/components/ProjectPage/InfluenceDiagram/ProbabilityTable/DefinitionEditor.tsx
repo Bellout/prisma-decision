@@ -1,15 +1,8 @@
-import {
-	Popover,
-	PopoverDisclosure,
-	PopoverHeading,
-	PopoverProvider,
-	usePopoverStore,
-} from '@ariakit/react';
+import { Popover, PopoverHeading, usePopoverStore } from '@ariakit/react';
 import { Button, Icon, TextField } from '@equinor/eds-core-react/next';
-import { close, reorder } from '@equinor/eds-icons';
+import { close } from '@equinor/eds-icons';
 import { useEffect, useState } from 'react';
-import { NormalCurve, SliderField } from './NormalCurve';
-import { OutcomeOrderList } from './OutcomeOrderList';
+import { NormalCurve, SliderField, TriangularCurve } from './NormalCurve';
 import {
 	Definition,
 	defaultDefinition,
@@ -27,7 +20,7 @@ type NonManualType = NonManualDefinition['type'];
 const fields: Record<NonManualType, { key: string; label: string; help?: string }[]> = {
 	BellCurve: [
 		{ key: 'centre', label: 'Centre' },
-		{ key: 'sd', label: 'Spread (standard deviation, in outcomes)' },
+		{ key: 'sd', label: 'Spread (In outcomes)' },
 	],
 	Uniform: [
 		{ key: 'min', label: 'Min' },
@@ -48,7 +41,7 @@ const titles: Record<NonManualType, string> = {
 	Expression: 'Expression',
 };
 
-/** The Bell-curve picker switches between these shapes */
+/** The Shape picker switches between these shapes */
 const shapes = [
 	{ type: 'BellCurve', label: 'Bell' },
 	{ type: 'Triangular', label: 'Triangular' },
@@ -56,6 +49,7 @@ const shapes = [
 const isShape = (type: NonManualType) => type === 'BellCurve' || type === 'Triangular';
 
 const round = (value: number) => String(Number(value.toFixed(2)));
+const number = (raw?: string) => (raw?.trim() ? Number(raw.replace(',', '.')) : NaN);
 
 /** Bell-curve centre and spread are edited as outcome positions (1…n), stored on 0–1 */
 const toDraft = (definition: Definition, count: number): Record<string, string> => {
@@ -77,16 +71,15 @@ const fromDraft = (
 	count: number,
 ): NonManualDefinition => {
 	if (type === 'Expression') return { type, expression: draft.expression ?? '' };
-	const number = (key: string) =>
-		draft[key]?.trim() ? Number(draft[key].replace(',', '.')) : NaN;
+	const field = (key: string) => number(draft[key]);
 	if (type === 'BellCurve')
 		return {
 			type,
-			centre: Number(fromPosition(number('centre'), count).toFixed(4)),
-			sd: Number((number('sd') / count).toFixed(4)),
+			centre: Number(fromPosition(field('centre'), count).toFixed(4)),
+			sd: Number((field('sd') / count).toFixed(4)),
 		};
-	if (type === 'Uniform') return { type, min: number('min'), max: number('max') };
-	return { type, min: number('min'), mode: number('mode'), max: number('max') };
+	if (type === 'Uniform') return { type, min: field('min'), max: field('max') };
+	return { type, min: field('min'), mode: field('mode'), max: field('max') };
 };
 
 export type DefinitionRequest = {
@@ -95,7 +88,7 @@ export type DefinitionRequest = {
 	anchor: HTMLElement;
 	/** In column order */
 	outcomes: { id: string; name: string; disabled: boolean }[];
-	/** Outcome ids low → high */
+	/** Outcome ids low → high (Table settings) */
 	scaleOrder: string[];
 	configurationCount: number;
 };
@@ -106,8 +99,7 @@ export const DefinitionEditor = ({
 	onClose,
 }: {
 	request: DefinitionRequest;
-	/** The scale order is returned too: the editor lets the user reorder outcomes */
-	onApply: (definition: NonManualDefinition, scaleOrder: string[]) => void;
+	onApply: (definition: NonManualDefinition) => void;
 	onClose: () => void;
 }) => {
 	const { initial, anchor, outcomes, configurationCount } = request;
@@ -120,8 +112,7 @@ export const DefinitionEditor = ({
 	const draft =
 		drafts[type] ??
 		toDraft(initial?.type === type ? initial : defaultDefinition(type, count), count);
-	const [scaleOrder, setScaleOrder] = useState(request.scaleOrder);
-	const order = scaleOrder.map(id => outcomes.findIndex(outcome => outcome.id === id));
+	const order = request.scaleOrder.map(id => outcomes.findIndex(outcome => outcome.id === id));
 	const popover = usePopoverStore({
 		open: true,
 		setOpen: open => !open && onClose(),
@@ -212,7 +203,7 @@ export const DefinitionEditor = ({
 				className='flex flex-col gap-4'
 				onSubmit={event => {
 					event.preventDefault();
-					if (values) onApply(definition, scaleOrder);
+					if (values) onApply(definition);
 				}}
 			>
 				{shape && (
@@ -220,7 +211,7 @@ export const DefinitionEditor = ({
 						<div
 							role='radiogroup'
 							aria-label='Shape'
-							className='grid grid-cols-2 rounded-sm border border-(--eds-border-non-interactive-neutral-muted)'
+							className='grid grid-cols-2 overflow-hidden rounded-sm border border-(--eds-color-border-subtle) bg-(--eds-color-bg-input)'
 						>
 							{shapes.map(option => (
 								<button
@@ -229,9 +220,9 @@ export const DefinitionEditor = ({
 									role='radio'
 									aria-checked={type === option.type}
 									className={cn(
-										'h-9 cursor-pointer text-sm text-(--eds-text-interactive-link-default) hover:bg-(--eds-background-interactive-neutral-muted-hover) focus-visible:outline-2 focus-visible:outline-(--eds-color-border-focus)',
+										'h-9 cursor-pointer text-sm font-medium text-(--eds-text-on-default-accent) hover:bg-(--eds-background-interactive-accent-muted-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--eds-color-border-focus)',
 										type === option.type &&
-											'bg-(--eds-background-interactive-accent-selected-default) hover:bg-(--eds-background-interactive-accent-selected-hover)',
+											'bg-(--eds-background-interactive-accent-muted-pressed) hover:bg-(--eds-background-interactive-accent-muted-pressed)',
 									)}
 									onClick={() => setType(option.type)}
 								>
@@ -266,7 +257,7 @@ export const DefinitionEditor = ({
 							onChange={value => setField('centre', value)}
 						/>
 						<SliderField
-							label='Spread (standard deviation, in outcomes)'
+							label='Spread (In outcomes)'
 							value={draft.sd ?? ''}
 							min={0.1}
 							max={count}
@@ -278,9 +269,19 @@ export const DefinitionEditor = ({
 				{type !== 'BellCurve' && (
 					<>
 						{type === 'Triangular' && (
-							<p className='-mb-2 text-xs text-(--eds-text-secondary)'>
-								{positionsNote}
-							</p>
+							<>
+								<TriangularCurve
+									min={number(draft.min)}
+									mode={number(draft.mode)}
+									max={number(draft.max)}
+									names={scaleOutcomes.map(outcome => outcome.name)}
+									values={scaleValues}
+									onChange={(key, position) => setField(key, String(position))}
+								/>
+								<p className='-mb-2 text-xs text-(--eds-text-secondary)'>
+									{positionsNote}
+								</p>
+							</>
 						)}
 						<div className={cn('grid gap-3', shape ? 'grid-cols-3' : 'grid-cols-2')}>
 							{fields[type].map((field, index) => (
@@ -309,43 +310,10 @@ export const DefinitionEditor = ({
 								Functions: exp, ln, log, sqrt, abs, min, max, pow.
 							</p>
 						)}
-						<div aria-live='polite'>{preview}</div>
+						<div aria-live='polite'>{type === 'Triangular' ? error : preview}</div>
 					</>
 				)}
-				<div className='flex items-center justify-between gap-2'>
-					{shape ? (
-						<PopoverProvider placement='bottom-start'>
-							<PopoverDisclosure
-								render={<Button type='button' variant='ghost' size='small' />}
-							>
-								<Icon data={reorder} size='sm' />
-								Reorder states
-							</PopoverDisclosure>
-							<Popover
-								portal
-								gutter={4}
-								className='nodrag nopan nowheel z-[1110] flex w-72 flex-col gap-2 rounded-sm border border-(--eds-color-border-subtle) bg-(--eds-color-bg-floating) p-4 shadow-md outline-none'
-								onClick={event => event.stopPropagation()}
-								onPointerDown={event => event.stopPropagation()}
-								onKeyDown={event => event.stopPropagation()}
-							>
-								<span className='text-sm font-medium'>
-									Outcome order, low → high
-								</span>
-								<p className='text-xs text-(--eds-text-secondary)'>
-									Used by every row definition and Noisy-MAX. Changing it
-									recalculates every row that uses it. Columns keep their order.
-								</p>
-								<OutcomeOrderList
-									outcomes={scaleOutcomes}
-									values={scaleValues}
-									onChange={setScaleOrder}
-								/>
-							</Popover>
-						</PopoverProvider>
-					) : (
-						<span />
-					)}
+				<div className='flex items-center justify-end gap-2'>
 					<div className='flex gap-2'>
 						<Button type='button' variant='ghost' size='small' onClick={onClose}>
 							Cancel

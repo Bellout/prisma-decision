@@ -14,7 +14,14 @@ import { useHasInfluenceDiagramError } from '../../../hooks/useHasInfluenceDiagr
 import { cn } from '../../../utils/cn';
 import { DeleteEdgeDialog } from '../../common/DeleteEdgeDialog';
 
-export const InfluenceEdge = ({ id, source, target, data }: EdgeProps<Edge<InfluenceEdgeData>>) => {
+export const InfluenceEdge = ({
+	id,
+	source,
+	target,
+	data,
+	variant = 'classic',
+}: EdgeProps<Edge<InfluenceEdgeData>> & { variant?: 'classic' | 'shape' }) => {
+	const isShape = variant === 'shape';
 	const path = useAnimatedInfluenceRoute(data?.route);
 	const {
 		validationErrors: { edgesInLoop, TotalRestrictionEdges },
@@ -84,7 +91,10 @@ export const InfluenceEdge = ({ id, source, target, data }: EdgeProps<Edge<Influ
 						<polyline
 							className={cn('arrowclosed', {
 								'fill-warning-resting! stroke-warning-resting!': hasWarning,
-								'fill-primary-resting! stroke-primary-resting!': !hasWarning,
+								'fill-primary-resting! stroke-primary-resting!':
+									!hasWarning && !isShape,
+								'fill-(--eds-background-interactive-neutral-emphasis-default)! stroke-(--eds-background-interactive-neutral-emphasis-default)!':
+									!hasWarning && isShape,
 							})}
 							strokeLinecap='round'
 							strokeLinejoin='round'
@@ -98,8 +108,15 @@ export const InfluenceEdge = ({ id, source, target, data }: EdgeProps<Edge<Influ
 				path={path}
 				interactionWidth={16}
 				markerEnd={`url(#${id})`}
-				style={{ strokeDasharray: hasRestriction ? '12 8' : undefined }}
-				className={cn('stroke-primary-resting! stroke-4!', {
+				style={{
+					strokeDasharray: hasRestriction ? (isShape ? '6 4' : '12 8') : undefined,
+				}}
+				// The arrowhead is sized in stroke-width units, so it scales with the line
+				className={cn({
+					'stroke-primary-resting! stroke-4!': !isShape,
+					'stroke-(--eds-background-interactive-neutral-emphasis-default)!':
+						isShape && !hasWarning,
+					'stroke-2!': isShape,
 					'stroke-warning-resting!': hasWarning,
 				})}
 			/>

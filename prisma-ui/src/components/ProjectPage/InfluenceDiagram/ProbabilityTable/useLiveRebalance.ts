@@ -11,6 +11,8 @@ export type RowPreview = {
 };
 
 const FLASH_MS = 1000;
+/** A saved value is shown until the stored data has it, or this long (failed saves roll back) */
+const PENDING_MS = 5000;
 
 /**
  * Changes the tool makes to a row while the user types in it. Always: the last empty cell gets
@@ -21,19 +23,36 @@ const FLASH_MS = 1000;
 export const useLiveRebalance = (keepRowsAtOne: boolean) => {
 	const adjust = keepRowsAtOne ? rebalanceRow : fillLastEmpty;
 	const [live, setLive] = useState<Live | null>(null);
+	// The last committed cell, shown until the save comes back so the row and sum don't jump back
+	const [pending, setPending] = useState<Live | null>(null);
 	const [flash, setFlash] = useState<{ rowKey: string; indexes: number[] } | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
+	const pendingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(
+		() => () => {
+			clearTimeout(timer.current);
+			clearTimeout(pendingTimer.current);
+		},
+		[],
+	);
 
 	const preview = (rowKey: string, cells: ProbabilityCell[]): RowPreview => {
 		const stored = cells.map(cell => cell.value);
-		if (live?.rowKey === rowKey) {
-			const next = adjust(cells, live.index, live.value);
+		const saving =
+			pending?.rowKey === rowKey && stored[pending.index] !== pending.value
+				? pending
+				: undefined;
+		const shown = live?.rowKey === rowKey ? live : saving;
+		if (shown) {
+			const next = adjust(cells, shown.index, shown.value);
 			const adjusted = new Set(
-				next.flatMap((value, i) => (i !== live.index && value !== stored[i] ? [i] : [])),
+				next.flatMap((value, i) => (i !== shown.index && value !== stored[i] ? [i] : [])),
 			);
 			return {
-				values: next.map((value, i) => (i === live.index ? stored[i] : value)),
+				// The edited cell shows its own draft; a saving row shows the saved values
+				values: next.map((value, i) =>
+					i === shown.index && shown === live ? stored[i] : value,
+				),
 				sumCells: cells.map((cell, i) => ({ ...cell, value: next[i] })),
 				adjusted,
 			};
@@ -62,6 +81,9 @@ export const useLiveRebalance = (keepRowsAtOne: boolean) => {
 		value: number,
 	): number[] => {
 		const next = adjust(cells, index, value);
+		setPending({ rowKey, index, value });
+		clearTimeout(pendingTimer.current);
+		pendingTimer.current = setTimeout(() => setPending(null), PENDING_MS);
 		const indexes = next.flatMap((v, i) => (i !== index && v !== cells[i].value ? [i] : []));
 		if (indexes.length) {
 			clearTimeout(timer.current);

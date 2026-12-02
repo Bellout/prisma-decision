@@ -63,16 +63,7 @@ export const NormalCurve = ({
 				onPointerMove={event => dragging && centreFromPointer(event)}
 				onPointerUp={() => setDragging(false)}
 			>
-				{values?.map((value, i) => (
-					<rect
-						key={i}
-						x={(i / n) * WIDTH + 2}
-						width={WIDTH / n - 4}
-						y={toY(value)}
-						height={AXIS - toY(value)}
-						className='fill-(--eds-dataviz-cat-1-1)'
-					/>
-				))}
+				<Bars values={values} toY={toY} />
 				{curve.length > 0 && (
 					<polyline
 						points={curve.map(point => `${point.x * WIDTH},${toY(point.y)}`).join(' ')}
@@ -80,23 +71,7 @@ export const NormalCurve = ({
 						strokeWidth={2}
 					/>
 				)}
-				<line
-					x1={0}
-					x2={WIDTH}
-					y1={AXIS}
-					y2={AXIS}
-					className='stroke-(--eds-text-secondary)'
-				/>
-				{Array.from({ length: n - 1 }, (_, i) => (
-					<line
-						key={i}
-						x1={((i + 1) / n) * WIDTH}
-						x2={((i + 1) / n) * WIDTH}
-						y1={AXIS - 4}
-						y2={AXIS + 4}
-						className='stroke-(--eds-text-secondary)'
-					/>
-				))}
+				<Axis n={n} />
 				<line
 					x1={handleX}
 					x2={handleX}
@@ -136,21 +111,210 @@ export const NormalCurve = ({
 					}}
 				/>
 			</svg>
-			<div
-				className='grid text-center text-[10px] leading-3 text-(--eds-text-secondary)'
-				style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
-			>
-				{names.map((name, i) => (
-					<div key={name + i} className='min-w-0 px-0.5'>
-						<div className='truncate' title={name}>
-							{name}
-						</div>
-						<div className='text-(--eds-text-primary) tabular-nums'>
-							{values ? formatProbability(values[i]) : '–'}
-						</div>
-					</div>
-				))}
+			<OutcomeLabels names={names} values={values} />
+		</div>
+	);
+};
+
+const Bars = ({ values, toY }: { values?: number[]; toY: (value: number) => number }) =>
+	values?.map((value, i) => (
+		<rect
+			key={i}
+			x={(i / values.length) * WIDTH + 2}
+			width={WIDTH / values.length - 4}
+			y={toY(value)}
+			height={AXIS - toY(value)}
+			className='fill-(--eds-dataviz-cat-1-1)'
+		/>
+	));
+
+const Axis = ({ n }: { n: number }) => (
+	<>
+		<line x1={0} x2={WIDTH} y1={AXIS} y2={AXIS} className='stroke-(--eds-text-secondary)' />
+		{Array.from({ length: n - 1 }, (_, i) => (
+			<line
+				key={i}
+				x1={((i + 1) / n) * WIDTH}
+				x2={((i + 1) / n) * WIDTH}
+				y1={AXIS - 4}
+				y2={AXIS + 4}
+				className='stroke-(--eds-text-secondary)'
+			/>
+		))}
+	</>
+);
+
+const OutcomeLabels = ({ names, values }: { names: string[]; values?: number[] }) => (
+	<div
+		className='grid text-center text-[10px] leading-3 text-(--eds-text-secondary)'
+		style={{ gridTemplateColumns: `repeat(${names.length}, minmax(0, 1fr))` }}
+	>
+		{names.map((name, i) => (
+			<div key={name + i} className='min-w-0 px-0.5'>
+				<div className='tabular-nums'>{i + 1}</div>
+				<div className='truncate' title={name}>
+					{name}
+				</div>
+				<div className='text-(--eds-text-primary) tabular-nums'>
+					{values ? formatProbability(values[i]) : '–'}
+				</div>
 			</div>
+		))}
+	</div>
+);
+
+type TriangleKey = 'min' | 'mode' | 'max';
+const triangleHandles: { key: TriangleKey; label: string }[] = [
+	{ key: 'min', label: 'Min' },
+	{ key: 'mode', label: 'Most likely' },
+	{ key: 'max', label: 'Max' },
+];
+
+/** Triangle, bars and draggable min / most likely / max handles on outcome positions (1…n) */
+export const TriangularCurve = ({
+	min,
+	mode,
+	max,
+	names,
+	values,
+	onChange,
+}: {
+	min: number;
+	mode: number;
+	max: number;
+	/** In scale order */
+	names: string[];
+	/** In scale order, or undefined while the settings are invalid */
+	values?: number[];
+	onChange: (key: TriangleKey, position: number) => void;
+}) => {
+	const svgRef = useRef<SVGSVGElement>(null);
+	const [dragging, setDragging] = useState<TriangleKey>();
+	const n = names.length;
+	const low = 0.5;
+	const high = n + 0.5;
+	const points = { min, mode, max };
+	const valid =
+		[min, mode, max].every(Number.isFinite) && min < max && mode >= min && mode <= max;
+	const toX = (position: number) => ((clamp(position, low, high) - low) / n) * WIDTH;
+	// Density per outcome position, so it shares a scale with the per-outcome bars
+	const peak = valid ? 2 / (max - min) : 0;
+	const density = (x: number) =>
+		x <= min || x >= max
+			? 0
+			: x <= mode
+				? (peak * (x - min)) / (mode - min || 1)
+				: (peak * (max - x)) / (max - mode || 1);
+	// Corners of the visible part of the triangle, cut at the ends of the scale
+	const outline = valid
+		? [low, min, mode, max, high]
+				.filter(x => x >= low && x <= high)
+				.sort((a, b) => a - b)
+				.map(x => ({ x, y: x === mode ? peak : density(x) }))
+		: [];
+	const top = Math.max(...(values ?? [0]), ...outline.map(point => point.y), 0.0001) * 1.1;
+	const toY = (value: number) => AXIS - (value / top) * (AXIS - TOP);
+	const limits = (key: TriangleKey): [number, number] =>
+		key === 'min' ? [low, mode] : key === 'mode' ? [min, max] : [mode, high];
+	const set = (key: TriangleKey, position: number) => {
+		const [from, to] = limits(key);
+		onChange(key, Math.round(clamp(position, from, to) * 10) / 10);
+	};
+	const positionFromPointer = (event: React.PointerEvent) => {
+		const rect = svgRef.current?.getBoundingClientRect();
+		return rect ? low + clamp((event.clientX - rect.left) / rect.width, 0, 1) * n : undefined;
+	};
+	const modeX = toX(mode);
+
+	return (
+		<div className='flex flex-col gap-1'>
+			<svg
+				ref={svgRef}
+				viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+				className='w-full touch-none overflow-visible select-none'
+				onPointerDown={event => {
+					const position = positionFromPointer(event);
+					if (position === undefined || !valid) return;
+					// Grab the nearest handle; ties (stacked handles) go to the side being dragged towards
+					const key = triangleHandles
+						.map(handle => handle.key)
+						.reduce((best, key) =>
+							Math.abs(points[key] - position) < Math.abs(points[best] - position)
+								? key
+								: best,
+						);
+					event.currentTarget.setPointerCapture(event.pointerId);
+					setDragging(key);
+					set(key, position);
+				}}
+				onPointerMove={event => {
+					const position = dragging && positionFromPointer(event);
+					if (dragging && position !== undefined) set(dragging, position);
+				}}
+				onPointerUp={() => setDragging(undefined)}
+			>
+				<Bars values={values} toY={toY} />
+				{outline.length > 1 && (
+					<polyline
+						points={outline.map(point => `${toX(point.x)},${toY(point.y)}`).join(' ')}
+						className='fill-none stroke-(--eds-dataviz-cat-1-4)'
+						strokeWidth={2}
+						strokeLinejoin='round'
+					/>
+				)}
+				<Axis n={n} />
+				{valid && (
+					<>
+						<line
+							x1={modeX}
+							x2={modeX}
+							y1={TOP - 4}
+							y2={AXIS}
+							strokeDasharray='3 3'
+							className='stroke-(--eds-text-primary)'
+						/>
+						<text
+							x={clamp(modeX, 32, WIDTH - 32)}
+							y={TOP - 10}
+							textAnchor='middle'
+							className='fill-(--eds-text-secondary) text-[10px]'
+						>
+							Most likely
+						</text>
+						{triangleHandles.map(({ key, label }) => (
+							<circle
+								key={key}
+								cx={toX(points[key])}
+								cy={AXIS}
+								r={7}
+								tabIndex={0}
+								role='slider'
+								aria-label={label}
+								aria-valuemin={limits(key)[0]}
+								aria-valuemax={limits(key)[1]}
+								aria-valuenow={points[key]}
+								className='cursor-grab fill-(--eds-background-surface) stroke-(--eds-border-interactive-accent-emphasis-default) outline-none focus-visible:stroke-(--eds-border-interactive-focus)'
+								strokeWidth={2.5}
+								onPointerDown={event => {
+									event.stopPropagation();
+									svgRef.current?.setPointerCapture(event.pointerId);
+									setDragging(key);
+								}}
+								onKeyDown={event => {
+									const step = event.shiftKey ? 1 : 0.1;
+									if (event.key === 'ArrowRight' || event.key === 'ArrowUp')
+										set(key, points[key] + step);
+									else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown')
+										set(key, points[key] - step);
+									else return;
+									event.preventDefault();
+								}}
+							/>
+						))}
+					</>
+				)}
+			</svg>
+			<OutcomeLabels names={names} values={values} />
 		</div>
 	);
 };

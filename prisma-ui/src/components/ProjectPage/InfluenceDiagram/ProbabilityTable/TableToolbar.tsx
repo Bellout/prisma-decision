@@ -100,6 +100,7 @@ export const TableToolbar = ({
 	onProbabilityColoursChange,
 	onSetAll,
 	onResetAll,
+	settings,
 }: {
 	model: TableModel;
 	modelView: ModelView;
@@ -114,6 +115,8 @@ export const TableToolbar = ({
 	onProbabilityColoursChange: (value: boolean) => void;
 	onSetAll: (type: DefinitionMenuChoice, anchor: HTMLElement) => void;
 	onResetAll: () => void;
+	/** The Table settings button and its popover */
+	settings?: ReactNode;
 }) => {
 	const setAllRef = useRef<HTMLButtonElement>(null);
 	const modelApplied = model !== 'none';
@@ -205,6 +208,7 @@ export const TableToolbar = ({
 					active={probabilityColours}
 					onClick={() => onProbabilityColoursChange(!probabilityColours)}
 				/>
+				{settings}
 			</div>
 		</div>
 	);
