@@ -132,7 +132,7 @@ export const getApprovedItems = ({ confirmed }: QuickStartResponse['state']) => 
 
 // Mirrors diagram_issues in prisma-decision-ai.
 export const isDiagramIssue = (issue: z.infer<typeof issueInformationSchema>) =>
-	issue.boundary === 'in' &&
+	(issue.boundary === 'in' || issue.boundary === 'on') &&
 	(issue.type === 'Utility' ||
 		(issue.type === 'Decision' && issue.decision?.type === 'Focus') ||
 		(issue.type === 'Uncertainty' && !!issue.uncertainty?.is_key));

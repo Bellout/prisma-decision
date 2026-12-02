@@ -274,7 +274,7 @@ export const getChatStrategyPayload = (
 		issue =>
 			issue.project_id === draft.item.project_id &&
 			issue.type === 'Decision' &&
-			issue.boundary === 'in' &&
+			(issue.boundary === 'in' || issue.boundary === 'on') &&
 			issue.decision?.type === 'Focus',
 	);
 	const options = draft.item.options.map(selection => {
