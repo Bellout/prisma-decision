@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { apiClient } from '../../../../api';
@@ -58,7 +58,8 @@ afterEach(() => {
 });
 
 const openEditSheet = async (user: ReturnType<typeof userEvent.setup>, nodeId: string) => {
-	await user.click(
+	// fireEvent skips the mousedown that d3-zoom cannot handle in jsdom on the card view trigger.
+	fireEvent.click(
 		within(await screen.findByTestId(`rf__node-${nodeId}`)).getByRole('button', {
 			name: 'Issue actions',
 		}),
