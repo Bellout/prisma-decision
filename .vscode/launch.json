@@ -6,9 +6,9 @@
 			"type": "coreclr",
 			"request": "launch",
 			"preLaunchTask": "build",
-			"program": "${workspaceFolder}/prisma-api/src/PrismaApi.Api/bin/Debug/net10.0/PrismaApi.Api.dll",
+			"program": "${workspaceFolder}/prisma-api/dotnet/PrismaApi.Api/bin/Debug/net10.0/PrismaApi.Api.dll",
 			"args": [],
-			"cwd": "${workspaceFolder}/prisma-api/src",
+			"cwd": "${workspaceFolder}/prisma-api/dotnet",
 			"stopAtEntry": false,
 			"serverReadyAction": {
 				"action": "openExternally",

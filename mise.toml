@@ -18,7 +18,7 @@ POETRY_VIRTUALENVS_IN_PROJECT = "true"
 [tasks.setup]
 description = "Install dependencies and check API prerequisites"
 run = [
-  "dotnet restore prisma-api/src/PrismaApi.sln",
+  "dotnet restore prisma-api/dotnet/PrismaApi.sln",
   "npm --prefix prisma-ui ci",
   "cd prisma-api/solver && poetry install",
   "pre-commit install",
@@ -37,7 +37,7 @@ run = "poetry run uvicorn main:app --reload --port 8000"
 
 [tasks."dev:api"]
 hide = true
-dir = "{{config_root}}/prisma-api/src"
+dir = "{{config_root}}/prisma-api/dotnet"
 env = { ASPNETCORE_ENVIRONMENT = "Local", ASPNETCORE_URLS = "http://localhost:5199" }
 run = "dotnet watch --project PrismaApi.Api run --no-launch-profile"
 
@@ -58,13 +58,13 @@ run = 'docker-compose --project-directory "{{config_root}}" up --build'
 
 [tasks."db:migration:add"]
 description = "Add an EF Core migration for both SQLite and SQL Server"
-dir = "{{config_root}}/prisma-api/src"
+dir = "{{config_root}}/prisma-api/dotnet"
 usage = 'arg "<name>" help="Migration name"'
 run = './scripts/Add-Migrations.sh "${usage_name?}"'
 
 [tasks."db:migration:remove"]
 description = "Remove the last EF Core migration for both SQLite and SQL Server"
-dir = "{{config_root}}/prisma-api/src"
+dir = "{{config_root}}/prisma-api/dotnet"
 run = "./scripts/Remove-Last-Migration.sh"
 
 [tasks."release:test"]
@@ -102,7 +102,7 @@ run = [
 [tasks.build]
 description = "Build the API and UI"
 run = [
-  "dotnet build prisma-api/src/PrismaApi.sln --configuration Release",
+  "dotnet build prisma-api/dotnet/PrismaApi.sln --configuration Release",
   "npm --prefix prisma-ui run build",
 ]
 
@@ -116,8 +116,8 @@ run = [
 [tasks.check]
 description = "Run the same API and UI checks as CI"
 run = [
-  "dotnet build prisma-api/src/PrismaApi.sln --configuration Release",
-  "dotnet test prisma-api/src/PrismaApi.Test/PrismaApi.Test.csproj --configuration Release --no-build",
+  "dotnet build prisma-api/dotnet/PrismaApi.sln --configuration Release",
+  "dotnet test prisma-api/dotnet/PrismaApi.Test/PrismaApi.Test.csproj --configuration Release --no-build",
   "npm --prefix prisma-ui run lint",
   "npm --prefix prisma-ui run tsc",
   "npm --prefix prisma-ui run prettier",
@@ -127,7 +127,7 @@ run = [
 [tasks.test]
 description = "Run API, solver and UI tests"
 run = [
-  "dotnet test prisma-api/src/PrismaApi.Test/PrismaApi.Test.csproj",
+  "dotnet test prisma-api/dotnet/PrismaApi.Test/PrismaApi.Test.csproj",
   "cd prisma-api/solver && poetry run pytest",
   "npm --prefix prisma-ui test",
 ]
