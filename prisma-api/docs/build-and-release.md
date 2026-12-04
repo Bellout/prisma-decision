@@ -7,7 +7,7 @@ own tag prefix, and release-please also keeps one combined release PR open
 at once. Merging either kind of PR closes the release PRs that are now stale; release-please reopens
 any that still have changes.
 
-`prisma-api` covers both the .NET API (`prisma-api/src`) and the solver (`prisma-api/solver`), since
+`prisma-api` covers both the .NET API (`prisma-api/dotnet`) and the solver (`prisma-api/solver`), since
 they are components of the same Radix application.
 
 ## Infrastructure
@@ -25,7 +25,7 @@ for authentication, commands and the repository cutover.
 ## Backend
 
 * Every PR merged to `main` triggers a Radix build that deploys the API and solver to **DEV**. When
-  the merge touches `prisma-api/src/SqlServerMigrations/**`, the
+  the merge touches `prisma-api/dotnet/SqlServerMigrations/**`, the
   [migrations workflow](../../.github/workflows/api-ef-migrations.yml) also applies the EF Core
   migrations to the DEV database.
 * release-please keeps a `prisma-api` release PR open on `main`, bumping `prisma-api/version.txt` and

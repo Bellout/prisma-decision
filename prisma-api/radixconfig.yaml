@@ -15,7 +15,7 @@ spec:
         from: main
   components:
     - name: api
-      src: ./prisma-api/src
+      src: ./prisma-api/dotnet
       ports:
         - name: http
           port: 7075

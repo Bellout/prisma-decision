@@ -5,7 +5,7 @@ on:
         branches:
             - main
         paths:
-            - "prisma-api/src/SqlServerMigrations/**"
+            - "prisma-api/dotnet/SqlServerMigrations/**"
     workflow_dispatch:
         inputs:
             env-name:
@@ -83,11 +83,11 @@ jobs:
               run: dotnet tool install --global dotnet-ef
 
             - name: Restore NuGet packages
-              working-directory: prisma-api/src
+              working-directory: prisma-api/dotnet
               run: dotnet restore PrismaApi.sln
 
             - name: Run migration
-              working-directory: prisma-api/src
+              working-directory: prisma-api/dotnet
               env:
                   ASPNETCORE_ENVIRONMENT: ${{ inputs.env-name || 'Development' }}
               run: |
