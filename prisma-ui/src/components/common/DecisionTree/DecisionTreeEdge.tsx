@@ -87,12 +87,14 @@ export const DecisionTreeEdge = ({
 								</p>
 							</div>
 						)}
-						<div>
-							<p>
-								<span className='font-semibold'>Utility:</span>{' '}
-								{Math.round(data?.utility || 0)}
-							</p>
-						</div>
+						{!!data?.utility && (
+							<div>
+								<p>
+									<span className='font-semibold'>Utility:</span>{' '}
+									{Math.round(data.utility)}
+								</p>
+							</div>
+						)}
 					</div>
 				)}
 				{expanded && (

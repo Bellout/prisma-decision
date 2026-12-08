@@ -7,11 +7,13 @@ export const convertToDecisionTreeNode = (
 	statePath: string[] = [],
 	expectedValue?: number | null,
 	expandPathSegment?: string,
+	isBestOption = false,
 ): Node<{
 	issueId: string;
 	statePath: string[];
 	expectedValue?: number | null;
 	expandPathSegment?: string;
+	isBestOption: boolean;
 }> => {
 	return {
 		id,
@@ -24,6 +26,7 @@ export const convertToDecisionTreeNode = (
 			expectedValue,
 			statePath,
 			expandPathSegment,
+			isBestOption,
 		},
 	};
 };
