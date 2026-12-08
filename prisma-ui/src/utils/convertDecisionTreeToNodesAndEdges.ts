@@ -5,6 +5,12 @@ import { convertToDecisionTreeNode } from './convertToDecisionTreeNode';
 import { convertToOutputNode } from './convertToOutputNode';
 import { Node, Edge } from '@xyflow/react';
 
+// A decision node's expected value is the maximum over its options, so the option whose
+// expected value equals its parent's is the best one. Known from the parent alone: the
+// sibling branches need not be loaded.
+const isSameExpectedValue = (a: number, b: number) =>
+	Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+
 export const convertDecisionTreeToNodesAndEdges = ({
 	selectedPath,
 	tree,
@@ -12,7 +18,12 @@ export const convertDecisionTreeToNodesAndEdges = ({
 }: ConvertDecisionTreeToNodesAndEdgesArgs) => {
 	const nodes: Node[] = [];
 	const edges: Edge[] = [];
-	const walk = (node: DecisionTree, depth = 0, statePath: string[] = []) => {
+	const walk = (
+		node: DecisionTree,
+		depth = 0,
+		statePath: string[] = [],
+		parentDecisionExpectedValue?: number,
+	) => {
 		const expectedValue = node.expected_value;
 		const nodeId = node.id;
 		const isEndPoint = node.type === 'End';
@@ -30,12 +41,18 @@ export const convertDecisionTreeToNodesAndEdges = ({
 			return nodes.push(newNode);
 		}
 
+		const isBestOption =
+			typeof parentDecisionExpectedValue === 'number' &&
+			typeof expectedValue === 'number' &&
+			isSameExpectedValue(expectedValue, parentDecisionExpectedValue);
 		const newNode = convertToDecisionTreeNode(
 			node.issue_id,
 			'treeNode',
 			nodeId,
 			statePath,
 			expectedValue,
+			undefined,
+			isBestOption,
 		);
 		nodes.push(newNode);
 
@@ -65,7 +82,12 @@ export const convertDecisionTreeToNodesAndEdges = ({
 				const newEdge = buildDecisionTreeEdge(node, matchingChild.id, stateId, animated);
 				if (!newEdge) return;
 				edges.push(newEdge);
-				walk(matchingChild, depth + 1, branchPath);
+				walk(
+					matchingChild,
+					depth + 1,
+					branchPath,
+					node.type === 'Decision' ? expectedValue : undefined,
+				);
 				return;
 			}
 			const expandNodeId = `expand:${node.id}:${stateId}`;

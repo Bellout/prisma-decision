@@ -4,6 +4,8 @@ import { useLocation } from 'react-router';
 import { isDecisionPathSelected } from '../../../hooks/useExpandedTreeNodes';
 import { useSelectedDecisionTreePath } from '../../../hooks/useSelectedDecisionTreePath';
 import { useSelectedProjectIssues } from '../../../hooks/useSelectedProjectIssues';
+import { useDecisionTreeSettings } from '../../../hooks/useDecisionTreeSettings';
+import { cn } from '../../../utils/cn';
 import {
 	IssueCard,
 	IssueCardContent,
@@ -18,7 +20,14 @@ const handlePositions = [Position.Left, Position.Right];
 export const DecisionTreeNode = ({
 	data,
 	id,
-}: NodeProps<Node<{ issueId: string; statePath?: string[]; expectedValue?: number | null }>>) => {
+}: NodeProps<
+	Node<{
+		issueId: string;
+		statePath?: string[];
+		expectedValue?: number | null;
+		isBestOption?: boolean;
+	}>
+>) => {
 	const location = useLocation();
 	const treeType = location.pathname.includes('solution') ? 'solution' : 'decision';
 	const issues = useSelectedProjectIssues();
@@ -26,6 +35,7 @@ export const DecisionTreeNode = ({
 	const { selectedPath, selectPath } = useSelectedDecisionTreePath(treeType);
 	const statePath = data.statePath || [];
 	const selected = isDecisionPathSelected(selectedPath, statePath);
+	const { settings } = useDecisionTreeSettings();
 	if (!issue) return null;
 	return (
 		<>
@@ -52,8 +62,16 @@ export const DecisionTreeNode = ({
 						/>
 					</Fragment>
 				))}
-				<div className='h-full max-w-87.5 overflow-hidden'>
-					<IssueCard issue={issue} className='h-25' includeBorder selected={selected}>
+				<div
+					className='overflow-hidden'
+					style={{ width: settings.cardWidth, height: settings.cardHeight }}
+				>
+					<IssueCard
+						issue={issue}
+						className='h-full min-w-0!'
+						includeBorder
+						selected={selected}
+					>
 						<IssueCardHeader>
 							<IssueCardMenu>
 								<IssueCardEditMenuItem dialog={false} />
@@ -64,11 +82,21 @@ export const DecisionTreeNode = ({
 					</IssueCard>
 				</div>
 			</div>
-			{!!data.expectedValue && (
-				<div className='absolute top-1/2 -right-3 translate-x-full -translate-y-full '>
-					<p>
-						<span className='font-semibold'>EV: </span>
-						{parseFloat(data.expectedValue?.toFixed(3) || '0')}
+			{typeof data.expectedValue === 'number' && (
+				<div className='absolute top-1/2 -right-3 translate-x-full -translate-y-full'>
+					<p
+						title={
+							data.isBestOption
+								? 'Best option: the maximum expected value'
+								: undefined
+						}
+						className={cn('text-text-danger whitespace-nowrap dark:text-red-400', {
+							'border-text-danger rounded-xs border px-1 dark:border-red-400':
+								data.isBestOption,
+						})}
+					>
+						<span className='font-semibold'>EV = </span>
+						{parseFloat(data.expectedValue.toFixed(3))}
 					</p>
 				</div>
 			)}

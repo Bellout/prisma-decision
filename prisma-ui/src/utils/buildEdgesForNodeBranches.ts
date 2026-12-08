@@ -1,8 +1,16 @@
 import { Edge, Node, Position } from '@xyflow/react';
 import { getIssueBranches } from './getIssueBranches';
 import { Issue } from '../validators';
+import {
+	DEFAULT_DECISION_TREE_SETTINGS,
+	DecisionTreeSettings,
+} from '../hooks/useDecisionTreeSettings';
+import { getCompactTreeColumnWidth } from './convertToCompactTreeNode';
 
-export const buildEdgesForNodeBranches = (issueNodes: Node<IssueNodeData>[]) => {
+export const buildEdgesForNodeBranches = (
+	issueNodes: Node<IssueNodeData>[],
+	settings: DecisionTreeSettings = DEFAULT_DECISION_TREE_SETTINGS,
+) => {
 	const nodes: Node[] = [];
 	const edges: Edge[] = [];
 
@@ -10,8 +18,9 @@ export const buildEdgesForNodeBranches = (issueNodes: Node<IssueNodeData>[]) => 
 		const branches = getIssueBranches(node.data.issue);
 		if (branches.length === 0) return;
 
-		const branchSpacing = 100;
-		const branchXOffset = 490;
+		// Defaults: 100 px between branches, branch ends 10 px short of the next column.
+		const branchSpacing = settings.cardHeight + settings.verticalSpacing - 40;
+		const branchXOffset = getCompactTreeColumnWidth(settings) - 10;
 		const verticalOffset = ((branches.length - 1) * branchSpacing) / 2;
 
 		branches.forEach((branch, branchIndex) => {
@@ -20,7 +29,11 @@ export const buildEdgesForNodeBranches = (issueNodes: Node<IssueNodeData>[]) => 
 				id: branchNodeId,
 				position: {
 					x: node.position.x + branchXOffset,
-					y: node.position.y + 40 + branchIndex * branchSpacing - verticalOffset,
+					y:
+						node.position.y +
+						settings.cardHeight / 2 +
+						branchIndex * branchSpacing -
+						verticalOffset,
 				},
 				sourcePosition: Position.Right,
 				targetPosition: Position.Left,

@@ -6,6 +6,8 @@ import { expandedDecisionTreeNodes } from '../../../hooks/useExpandedTreeNodes';
 import { useHasInfluenceDiagramError } from '../../../hooks/useHasInfluenceDiagramError';
 import { InvalidDiagramDialog } from '../../common/DecisionTree/InvalidDiagramDialog';
 import { useDecisionTree } from '../../../hooks/useDecisionTree';
+import { useDecisionTreeInteractionMode } from '../../../hooks/useDecisionTreeInteractionMode';
+import { DecisionTreeToolbar } from '../DecisionTree/DecisionTreeToolbar';
 import { useSelectedProject } from '../ProjectContext';
 
 export const SolutionTree = () => {
@@ -14,7 +16,8 @@ export const SolutionTree = () => {
 		expandedDecisionTreeNodes({ projectId: project.id, treeType: 'solution' }),
 	);
 
-	const { data: decisionTree } = useGetSolutionTree(project.id, expanded);
+	const { data: decisionTree, isFetching } = useGetSolutionTree(project.id, expanded);
+	const { reactFlowProps } = useDecisionTreeInteractionMode();
 
 	const { hasError: hasValidationError } = useHasInfluenceDiagramError();
 	const { nodes, edges } = useDecisionTree(decisionTree, 'solution');
@@ -23,6 +26,7 @@ export const SolutionTree = () => {
 		<div className='bg-background-light absolute inset-0 rounded-sm'>
 			<ReactFlow
 				{...REACT_FLOW_CONFIG}
+				{...reactFlowProps}
 				nodes={nodes}
 				edges={edges}
 				nodeTypes={NODE_TYPES}
@@ -30,6 +34,7 @@ export const SolutionTree = () => {
 			>
 				<Background />
 				{hasValidationError && <InvalidDiagramDialog />}
+				<DecisionTreeToolbar treeType='solution' nodes={nodes} isFetching={isFetching} />
 			</ReactFlow>
 		</div>
 	);
