@@ -1,17 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { gitHubIssueSchema, type GitHubIssue, type GitHubIssueTypes } from '../validators';
 import { useCreateGitHubIssue, type FeedbackContext } from './api/useCreateGitHubIssue';
 
-export type FeedbackAction = 'send' | 'sendAndAddAnother';
+type FeedbackAction = 'send' | 'sendAndAddAnother';
 
 export const useGitHubIssueForm = (context: FeedbackContext) => {
-	const submitting = useRef(false);
 	const mutation = useCreateGitHubIssue(context);
 	const [createdIssue, setCreatedIssue] = useState<GitHubIssue>();
 	const [lastSentIssue, setLastSentIssue] = useState<GitHubIssue>();
-	const [pendingAction, setPendingAction] = useState<FeedbackAction>();
 	const formMethods = useForm<GitHubIssue>({
 		defaultValues: getDefaultValues(),
 		resolver: zodResolver(gitHubIssueSchema),
@@ -20,9 +18,6 @@ export const useGitHubIssueForm = (context: FeedbackContext) => {
 
 	const submit = (action: FeedbackAction) =>
 		formMethods.handleSubmit(values => {
-			if (submitting.current) return;
-			submitting.current = true;
-			setPendingAction(action);
 			mutation.mutate(values, {
 				onSuccess: issue => {
 					if (action === 'sendAndAddAnother') {
@@ -38,10 +33,6 @@ export const useGitHubIssueForm = (context: FeedbackContext) => {
 						setCreatedIssue({ ...values, ...issue });
 					}
 				},
-				onSettled: () => {
-					submitting.current = false;
-					setPendingAction(undefined);
-				},
 			});
 		});
 
@@ -50,7 +41,6 @@ export const useGitHubIssueForm = (context: FeedbackContext) => {
 		handleSubmit: submit('send'),
 		handleSubmitAndAddAnother: submit('sendAndAddAnother'),
 		isPending: mutation.isPending,
-		pendingAction,
 		isError: mutation.isError,
 		createdIssue,
 		lastSentIssue,

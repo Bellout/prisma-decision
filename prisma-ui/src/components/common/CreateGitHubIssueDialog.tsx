@@ -1,9 +1,9 @@
 import { CircularProgress } from '@equinor/eds-core-react';
 import { Banner, Button, Chip, Dialog, Icon, Link, TextArea } from '@equinor/eds-core-react/next';
 import { check_circle_outlined, comment_important, info_circle } from '@equinor/eds-icons';
-import { ComponentProps, ReactNode, useId, useState } from 'react';
+import { ReactNode, useId, useState } from 'react';
 import { type FeedbackContext } from '../../hooks/api/useCreateGitHubIssue';
-import { useGitHubIssueForm, type FeedbackAction } from '../../hooks/useGitHubIssueForm';
+import { useGitHubIssueForm } from '../../hooks/useGitHubIssueForm';
 import { cn } from '../../utils/cn';
 import { GitHubIssue, gitHubIssueTypes } from '../../validators';
 
@@ -24,11 +24,10 @@ const FeedbackForm = ({ context, onClose }: { context: FeedbackContext; onClose:
 	const formId = useId();
 	const {
 		register,
-		formState: { errors },
+		formState: { errors, isSubmitting },
 		handleSubmit,
 		handleSubmitAndAddAnother,
 		isPending,
-		pendingAction,
 		isError,
 		createdIssue,
 		lastSentIssue,
@@ -36,6 +35,7 @@ const FeedbackForm = ({ context, onClose }: { context: FeedbackContext; onClose:
 		selectedTypes,
 		toggleType,
 	} = useGitHubIssueForm(context);
+	const pending = isSubmitting || isPending;
 
 	if (createdIssue) {
 		return <FeedbackConfirmation issue={createdIssue} onClose={onClose} />;
@@ -45,28 +45,23 @@ const FeedbackForm = ({ context, onClose }: { context: FeedbackContext; onClose:
 		<FeedbackDialog
 			title='Send feedback'
 			onClose={onClose}
-			closable={!isPending}
+			closable={!pending}
 			className='max-h-[90dvh] overflow-auto'
 			actions={
 				<>
-					<SubmitButton
-						action='sendAndAddAnother'
-						pendingAction={pendingAction}
-						disabled={isPending}
+					{pending && <CircularProgress size={16} aria-label='Sending feedback' />}
+					<Button
+						type='button'
 						variant='secondary'
+						disabled={pending}
+						aria-busy={pending}
 						onClick={handleSubmitAndAddAnother}
 					>
 						Send and add another
-					</SubmitButton>
-					<SubmitButton
-						action='send'
-						pendingAction={pendingAction}
-						disabled={isPending}
-						type='submit'
-						form={formId}
-					>
+					</Button>
+					<Button type='submit' form={formId} disabled={pending} aria-busy={pending}>
 						Send
-					</SubmitButton>
+					</Button>
 				</>
 			}
 		>
@@ -92,7 +87,7 @@ const FeedbackForm = ({ context, onClose }: { context: FeedbackContext; onClose:
 				Report a bug, suggest an improvement or give general feedback to the Prisma team.
 			</p>
 			<form id={formId} aria-label='Feedback submission' onSubmit={handleSubmit} noValidate>
-				<fieldset disabled={isPending} className='flex min-w-0 flex-col gap-5'>
+				<fieldset disabled={pending} className='flex min-w-0 flex-col gap-5'>
 					<div>
 						<p id={`${formId}-type`} className='text-text-secondary mb-2 text-sm'>
 							Types
@@ -223,25 +218,6 @@ const FeedbackDialog = ({
 		</Dialog.Actions>
 	</Dialog>
 );
-
-const SubmitButton = ({
-	action,
-	pendingAction,
-	children,
-	...buttonProps
-}: {
-	action: FeedbackAction;
-	pendingAction: FeedbackAction | undefined;
-	children: ReactNode;
-} & Omit<ComponentProps<typeof Button>, 'aria-busy' | 'children'>) => {
-	const busy = pendingAction === action;
-	return (
-		<Button {...buttonProps} aria-busy={busy}>
-			{busy && <CircularProgress size={16} />}
-			{children}
-		</Button>
-	);
-};
 
 const ContextRow = ({
 	label,
