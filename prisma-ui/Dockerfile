@@ -2,6 +2,15 @@ FROM node:25-alpine AS build
 # RUN mkdir -p /home/node/app/node_modules && chown -R node:node /home/node/app
 
 ARG TARGET_ENVIRONMENTS
+# Optional override of the API base URL baked into the bundle. By default the
+# URL comes from `.env.${TARGET_ENVIRONMENTS}` (e.g. `.env.research` ->
+# http://localhost:7075/). A build that runs the API on another host port
+# (several isolated stacks side by side) passes
+# `--build-arg VITE_APP_PRISMA_API_URL=http://localhost:<port>/`. Vite gives a
+# variable already present in the environment precedence over the .env files,
+# so the value only has to be exported before `npm run build`. An empty value
+# is unset again below, otherwise it would override the .env file with "".
+ARG VITE_APP_PRISMA_API_URL=
 
 RUN mkdir -p /home/node/app/node_modules \
     && chown -R node:node /home/node/app
@@ -13,7 +22,8 @@ RUN npm ci
 
 COPY . .
 # Here you export the build secrets so you can use them in your application. It is important to run "npm run build" in the same run command 
-RUN npm run build:${TARGET_ENVIRONMENTS}
+RUN if [ -z "${VITE_APP_PRISMA_API_URL}" ]; then unset VITE_APP_PRISMA_API_URL; fi \
+    && npm run build:${TARGET_ENVIRONMENTS}
 
 FROM node:25-alpine AS deployment
 

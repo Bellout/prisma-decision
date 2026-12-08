@@ -26,6 +26,15 @@ const connectSources = [
 	'http://localhost:7075/',
 ];
 
+// A local stack that runs the API on another host port (several isolated
+// stacks side by side, see the Dockerfile's VITE_APP_PRISMA_API_URL) passes
+// the same URL at run time as PRISMA_API_URL so the browser is allowed to
+// connect to it. Unset or already listed: no change.
+const apiUrl = (process.env.PRISMA_API_URL || '').trim();
+if (apiUrl && !connectSources.includes(apiUrl)) {
+	connectSources.push(apiUrl);
+}
+
 // Trust the first proxy (Radix/ingress) for accurate client IP detection
 app.set('trust proxy', 1);
 const limiter = rateLimit({
