@@ -96,6 +96,7 @@ public class StructureEndpointCountTests : PrismaApiControllerTestBase
         public Task<ApiResponseDto> SendPartialInfluenceDiagramToFastApiAsync(Guid projectId, string endpoint, List<List<Guid>> paths, UserOutgoingDto user, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ApiResponseDto> SendInfluenceDiagramWithEvidenceToFastApiAsync(Guid projectId, string endpoint, List<EvidenceRequestDto> data, UserOutgoingDto user, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ApiResponseDto> SendInfluenceDiagramPolicyTableToFastApiAsync(Guid projectId, string endpoint, EvidenceRequestDto? evidence, UserOutgoingDto user, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ApiResponseDto> SendInfluenceDiagramValueOfPerfectInformationToFastApiAsync(Guid projectId, string endpoint, ValueOfPerfectInformationRequestDto request, UserOutgoingDto user, CancellationToken ct = default) => throw new NotImplementedException();
         public List<PolicyTableOutgoingDto> ParsePolicyTableResponse(string? content) => [];
     }
 }
